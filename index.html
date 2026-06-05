@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CP Axtra — Bakery Stock System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBVtx7GnvrLNxOkQj_6iBcHvN5ctNvbBg0",
+  authDomain: "makro-4706d.firebaseapp.com",
+  databaseURL: "https://makro-4706d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "makro-4706d",
+  storageBucket: "makro-4706d.firebasestorage.app",
+  messagingSenderId: "493283217754",
+  appId: "1:493283217754:web:d7510a8866914253846363"
+};
+
+const fireApp = initializeApp(firebaseConfig);
+const db = getDatabase(fireApp);
+
+// Expose to global
+window._fbSet = (path, data) => set(ref(db, path), data);
+window._fbGet = (path) => get(ref(db, path));
+window._fbWatch = (path, cb) => onValue(ref(db, path), snap => cb(snap.exists() ? snap.val() : null));
+window._fbRemove = (path) => remove(ref(db, path));
+window._fbReady = true;
+window.dispatchEvent(new Event('fbready'));
+</script>
+<style>
+:root{
+  --red:#D92B2B;--redl:#FFF0F0;--redm:#F5CDCD;
+  --dk:#111827;--g9:#1F2937;--g7:#374151;--g5:#6B7280;--g4:#9CA3AF;--g2:#E5E7EB;--g1:#F3F4F6;--g05:#F9FAFB;
+  --wh:#fff;--grn:#059669;--grnl:#ECFDF5;--amb:#D97706;--ambl:#FFFBEB;--blu:#1D4ED8;--blul:#EFF6FF;
+  --bg:#F6F6F8;--bdr:#E4E4E7;
+  --fn:'IBM Plex Sans Thai',sans-serif;--mono:'IBM Plex Mono',monospace;
+  --r6:6px;--r10:10px;--r14:14px;--r20:20px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--fn);background:var(--bg);color:var(--dk);font-size:14px;line-height:1.6;min-height:100vh}
+
+/* ========== LOGIN ========== */
+#loginWrap{position:fixed;inset:0;background:linear-gradient(135deg,#f5f5f5 0%,#ececec 100%);display:flex;align-items:center;justify-content:center;z-index:9999}
+.lcard{background:#fff;border:1px solid var(--bdr);border-radius:20px;padding:44px 40px;width:420px;box-shadow:0 8px 40px rgba(0,0,0,.08)}
+.llogo{display:flex;align-items:center;gap:12px;margin-bottom:8px;justify-content:center}
+.lmark{width:44px;height:44px;background:var(--red);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;letter-spacing:.5px}
+.lbrand{font-size:20px;font-weight:600;letter-spacing:-.3px}
+.lsub{font-size:12.5px;color:var(--g5);text-align:center;margin-bottom:30px;line-height:1.7}
+.lfield{margin-bottom:18px}
+.lfield label{display:block;font-size:11px;font-weight:600;color:var(--g5);margin-bottom:6px;text-transform:uppercase;letter-spacing:.7px}
+.lfield input{width:100%;padding:11px 14px;border:1.5px solid var(--bdr);border-radius:var(--r10);font-family:var(--fn);font-size:13.5px;outline:none;transition:all .15s;background:var(--g05)}
+.lfield input:focus{border-color:var(--red);background:#fff;box-shadow:0 0 0 4px rgba(217,43,43,.08)}
+.lbtn{width:100%;padding:13px;background:var(--red);color:#fff;border:none;border-radius:var(--r10);font-family:var(--fn);font-size:14px;font-weight:600;cursor:pointer;margin-top:6px;transition:all .15s;letter-spacing:.3px}
+.lbtn:hover{background:#B91C1C;transform:translateY(-1px);box-shadow:0 4px 16px rgba(217,43,43,.3)}
+.lbtn:active{transform:none}
+.lerr{color:var(--red);font-size:12.5px;margin-top:10px;display:none;text-align:center;background:var(--redl);padding:8px 12px;border-radius:var(--r6)}
+.lhint{font-size:11px;color:var(--g4);text-align:center;margin-top:16px}
+
+/* ========== APP SHELL ========== */
+#app{display:none}
+.topbar{background:var(--dk);height:54px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:300}
+.tb-l{display:flex;align-items:center;gap:14px}
+.tb-mark{width:28px;height:28px;background:var(--red);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.tb-brand{color:#fff;font-size:13.5px;font-weight:500}
+.tb-sep{width:1px;height:18px;background:rgba(255,255,255,.12)}
+.tb-mod{color:rgba(255,255,255,.45);font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+.tb-r{display:flex;align-items:center;gap:10px}
+.tb-pill{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:4px 14px;font-size:11.5px;color:rgba(255,255,255,.65)}
+.tb-pill strong{color:#fff;font-weight:500}
+.tb-pill.live{border-color:rgba(74,222,128,.3)}
+.tb-pill.live::before{content:'';display:inline-block;width:6px;height:6px;background:#4ADE80;border-radius:50%;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.tb-out{background:transparent;border:1px solid rgba(255,255,255,.18);border-radius:var(--r6);padding:5px 14px;color:rgba(255,255,255,.65);font-size:11.5px;cursor:pointer;font-family:var(--fn);transition:all .15s}
+.tb-out:hover{background:rgba(255,255,255,.08);color:#fff}
+
+/* MONTH BAR */
+.mbar{background:#fff;border-bottom:1px solid var(--bdr);padding:10px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mbar label{font-size:11.5px;color:var(--g5);font-weight:500}
+.mbar select,.mbar input[type=number]{padding:6px 10px;border:1px solid var(--bdr);border-radius:var(--r6);font-family:var(--fn);font-size:12.5px;color:var(--dk);outline:none;cursor:pointer}
+.mbar select:focus,.mbar input:focus{border-color:var(--red)}
+.mbadge{background:var(--redl);color:var(--red);border:1px solid var(--redm);border-radius:20px;padding:4px 14px;font-size:12px;font-weight:500;margin-left:auto}
+.sync-status{font-size:11px;color:var(--g4);display:flex;align-items:center;gap:5px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--g4)}
+.sync-dot.ok{background:var(--grn)}.sync-dot.saving{background:var(--amb);animation:pulse 1s infinite}
+
+/* TABS */
+.navtabs{background:#fff;border-bottom:1px solid var(--bdr);padding:0 28px;display:flex;overflow-x:auto;scrollbar-width:none}
+.navtabs::-webkit-scrollbar{display:none}
+.navtab{padding:14px 20px;font-size:13px;color:var(--g5);cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;transition:all .15s;user-select:none}
+.navtab:hover{color:var(--dk)}.navtab.on{color:var(--red);border-bottom-color:var(--red);font-weight:500}
+
+/* CONTENT */
+.content{padding:24px 28px;max-width:1500px;margin:0 auto}
+.tabpane{display:none}.tabpane.on{display:block}
+
+/* PAGE HEADER */
+.phdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.ptitle{font-size:18px;font-weight:600;letter-spacing:-.3px}
+.psub{font-size:12px;color:var(--g5);margin-top:3px}
+
+/* KPI GRID */
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-bottom:22px}
+.kcard{background:#fff;border:1px solid var(--bdr);border-radius:var(--r14);padding:18px 20px;position:relative;overflow:hidden;transition:box-shadow .2s}
+.kcard:hover{box-shadow:0 4px 16px rgba(0,0,0,.07)}
+.kcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--r14) var(--r14) 0 0}
+.kcard.r::before{background:var(--red)}.kcard.g::before{background:var(--grn)}.kcard.a::before{background:var(--amb)}.kcard.b::before{background:var(--blu)}.kcard.gr::before{background:var(--g4)}
+.klbl{font-size:10.5px;font-weight:600;color:var(--g4);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.kval{font-size:21px;font-weight:600;font-family:var(--mono);letter-spacing:-.5px;line-height:1}
+.kunit{font-size:12px;color:var(--g5);margin-top:4px}
+.kpct{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px;margin-top:8px}
+.kpct.pos{background:var(--grnl);color:var(--grn)}.kpct.neg{background:var(--redl);color:var(--red)}.kpct.neu{background:var(--g1);color:var(--g5)}
+
+/* GRID LAYOUTS */
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.threecol{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-bottom:18px}
+
+/* CARD */
+.card{background:#fff;border:1px solid var(--bdr);border-radius:var(--r14);overflow:hidden}
+.card-hdr{padding:14px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ctitle{font-size:13.5px;font-weight:600}
+.csub{font-size:11px;color:var(--g4);margin-top:1px}
+.card-body{padding:18px}.card-body.p0{padding:0}
+
+/* PL TABLE */
+.pltbl{width:100%;border-collapse:collapse;font-size:13px}
+.pltbl tr td{padding:9px 16px;border-bottom:1px solid var(--g1);vertical-align:middle;transition:background .1s}
+.pltbl tr:hover td{background:var(--g05)}
+.pltbl tr:last-child td{border-bottom:none}
+.pltbl .sec td{background:var(--g05);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--g4);padding:6px 16px}
+.pltbl .sec td:hover{background:var(--g05)}
+.pltbl .tot td{background:var(--dk);color:#fff;font-weight:600}
+.pltbl .tot td:hover{background:var(--g9)}
+.pltbl .hl td{background:var(--redl);color:var(--red);font-weight:600}
+.pltbl .gl td{background:var(--grnl);color:var(--grn);font-weight:600}
+.pltbl .ind td:first-child{padding-left:30px}
+.num{text-align:right;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.pct{text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--g4);width:68px}
+
+/* DATA TABLE */
+.dtbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.dtbl thead th{padding:9px 13px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--g4);background:var(--g05);border-bottom:1px solid var(--bdr);text-align:left;white-space:nowrap;position:sticky;top:0;z-index:1}
+.dtbl thead th.r{text-align:right}
+.dtbl tbody td{padding:9px 13px;border-bottom:1px solid var(--g1);vertical-align:middle;transition:background .1s}
+.dtbl tbody tr:hover td{background:#fafafa}
+.dtbl tbody tr:last-child td{border-bottom:none}
+.dtbl .tfrow td{font-weight:600;background:var(--g05);border-top:2px solid var(--bdr);border-bottom:none;position:sticky;bottom:0}
+.dnum{text-align:right;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* TOOLBAR */
+.tbar{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bdr);flex-wrap:wrap}
+.srch{position:relative;flex:1;min-width:200px}
+.srch input{width:100%;padding:8px 12px 8px 32px;border:1px solid var(--bdr);border-radius:var(--r10);font-family:var(--fn);font-size:12.5px;outline:none;background:var(--g05);transition:all .15s}
+.srch input:focus{border-color:var(--red);background:#fff;box-shadow:0 0 0 3px rgba(217,43,43,.07)}
+.srch-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--g4);font-size:14px;pointer-events:none}
+
+.btn{padding:8px 16px;border-radius:var(--r6);font-family:var(--fn);font-size:12px;cursor:pointer;border:none;font-weight:500;transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.btn:active{transform:scale(.97)}
+.btn-red{background:var(--red);color:#fff}.btn-red:hover{background:#B91C1C}
+.btn-out{background:#fff;color:var(--dk);border:1px solid var(--bdr)}.btn-out:hover{background:var(--g05)}
+.btn-grn{background:var(--grn);color:#fff}.btn-grn:hover{background:#047857}
+.btn-blu{background:var(--blu);color:#fff}.btn-blu:hover{background:#1e40af}
+.btn-amb{background:var(--amb);color:#fff}.btn-amb:hover{background:#b45309}
+
+/* TAG / BADGE */
+.tag{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10.5px;font-weight:500}
+.tg{background:var(--grnl);color:var(--grn)}.tr{background:var(--redl);color:var(--red)}.ta{background:var(--ambl);color:var(--amb)}.tgr{background:var(--g1);color:var(--g5)}.tb{background:var(--blul);color:var(--blu)}
+.acode{font-family:var(--mono);font-size:10.5px;color:var(--g4);background:var(--g1);padding:2px 5px;border-radius:4px;white-space:nowrap}
+
+/* TABLE SCROLL */
+.tscroll{overflow-x:auto;overflow-y:auto;max-height:520px}
+.tscroll::-webkit-scrollbar{width:5px;height:5px}.tscroll::-webkit-scrollbar-track{background:var(--g05)}.tscroll::-webkit-scrollbar-thumb{background:var(--g2);border-radius:3px}
+
+/* ACTION BUTTONS in table */
+.act{display:flex;gap:5px;justify-content:flex-end}
+.ia{padding:4px 10px;font-size:11px;border-radius:5px;cursor:pointer;border:none;font-family:var(--fn);font-weight:500;transition:all .1s}
+.ia:active{transform:scale(.96)}
+.ia-e{background:var(--blul);color:var(--blu)}.ia-d{background:var(--redl);color:var(--red)}
+.ia-e:hover{background:#dbeafe}.ia-d:hover{background:#fee2e2}
+
+/* PROGRESS BAR */
+.prog-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.prog-lbl{font-size:12px;color:var(--g5);min-width:110px}
+.prog-track{flex:1;background:var(--g1);border-radius:4px;height:7px;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.prog-val{font-family:var(--mono);font-size:12px;font-weight:500;min-width:95px;text-align:right}
+
+/* CHART */
+.cwrap{position:relative;width:100%}
+.clegend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--g5);margin-bottom:8px}
+.li{display:flex;align-items:center;gap:4px}.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-bg.show{display:flex}
+.modal{background:#fff;border-radius:16px;padding:28px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;box-shadow:0 16px 64px rgba(0,0,0,.18)}
+.modal h3{font-size:15px;font-weight:600;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--bdr)}
+.mfield{margin-bottom:14px}
+.mfield label{display:block;font-size:10.5px;font-weight:700;color:var(--g5);margin-bottom:5px;text-transform:uppercase;letter-spacing:.6px}
+.mfield input,.mfield select{width:100%;padding:9px 12px;border:1.5px solid var(--bdr);border-radius:var(--r10);font-family:var(--fn);font-size:13px;outline:none;background:var(--g05);transition:all .15s}
+.mfield input:focus,.mfield select:focus{border-color:var(--red);background:#fff;box-shadow:0 0 0 3px rgba(217,43,43,.08)}
+.mfield input[readonly]{background:var(--g1);color:var(--g5);cursor:default}
+.mgrid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mgrid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.mbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--bdr)}
+
+/* VLOOKUP DROPDOWN */
+.vl-wrap{position:relative}
+.vl-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid var(--bdr);border-radius:var(--r10);z-index:600;max-height:220px;overflow-y:auto;box-shadow:0 6px 24px rgba(0,0,0,.12);display:none}
+.vl-drop.show{display:block}
+.vl-item{padding:9px 12px;font-size:12.5px;cursor:pointer;transition:background .1s;border-bottom:1px solid var(--g1)}
+.vl-item:last-child{border-bottom:none}
+.vl-item:hover{background:var(--redl)}
+.vl-code{font-family:var(--mono);font-size:10.5px;color:var(--g4);margin-right:8px;background:var(--g1);padding:1px 4px;border-radius:3px}
+.vl-price{float:right;color:var(--g4);font-size:11px;font-family:var(--mono)}
+.vl-loading{padding:12px;text-align:center;font-size:12px;color:var(--g4)}
+
+/* NOTIFY TOAST */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:10px;font-size:13px;z-index:9999;opacity:0;transition:all .3s;pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.15);transform:translateY(8px);max-width:340px}
+.toast.grn{background:var(--grn);color:#fff}
+.toast.red{background:var(--red);color:#fff}
+.toast.dk{background:var(--dk);color:#fff}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* SIG */
+.sigrow{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:20px;padding-top:20px;border-top:1px solid var(--bdr)}
+.sigbox{text-align:center}
+.sigline{border-bottom:1px solid var(--g2);height:30px;margin-bottom:6px}
+.sigrole{font-size:11.5px;color:var(--g5)}
+
+/* SPINNER */
+.spin{display:inline-block;width:18px;height:18px;border:2px solid var(--g2);border-top-color:var(--red);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .twocol,.threecol{grid-template-columns:1fr}
+  .content,.topbar,.mbar,.navtabs{padding-left:14px;padding-right:14px}
+  .modal{padding:20px}
+  .kgrid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:480px){.kgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="loginWrap">
+<div class="lcard">
+  <div class="llogo">
+    <div class="lmark">CP</div>
+    <span class="lbrand">CP Axtra</span>
+  </div>
+  <div class="lsub">Bakery Stock Management System<br>ระบบจัดการสต็อกเบเกอรี่</div>
+  <div class="lfield">
+    <label>รหัสผู้ใช้ (Username)</label>
+    <input type="text" id="lusr" placeholder="store011 หรือ admin" autocomplete="username">
+  </div>
+  <div class="lfield">
+    <label>รหัสผ่าน (Password)</label>
+    <input type="password" id="lpwd" placeholder="รหัสผ่าน" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  </div>
+  <button class="lbtn" id="lbtn" onclick="doLogin()">เข้าสู่ระบบ</button>
+  <div class="lerr" id="lerr"></div>
+  <div class="lhint">รูปแบบ: store011 / bk011@2024 &nbsp;|&nbsp; admin / cpaxtra@admin2024</div>
+</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <div class="topbar">
+    <div class="tb-l">
+      <div class="tb-mark">CP</div>
+      <span class="tb-brand">CP Axtra</span>
+      <div class="tb-sep"></div>
+      <span class="tb-mod">Bakery Stock</span>
+    </div>
+    <div class="tb-r">
+      <div class="tb-pill live" id="tbStore"><strong>—</strong></div>
+      <div class="tb-pill" id="tbUser">—</div>
+      <button class="tb-out" onclick="doLogout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <!-- MONTH BAR -->
+  <div class="mbar">
+    <label>📅 เดือน:</label>
+    <select id="selMonth" onchange="changeMonth()">
+      <option value="1">มกราคม</option><option value="2">กุมภาพันธ์</option>
+      <option value="3">มีนาคม</option><option value="4">เมษายน</option>
+      <option value="5" selected>พฤษภาคม</option><option value="6">มิถุนายน</option>
+      <option value="7">กรกฎาคม</option><option value="8">สิงหาคม</option>
+      <option value="9">กันยายน</option><option value="10">ตุลาคม</option>
+      <option value="11">พฤศจิกายน</option><option value="12">ธันวาคม</option>
+    </select>
+    <label>ปี:</label>
+    <input type="number" id="selYear" value="2026" min="2020" max="2035" style="width:76px" onchange="changeMonth()">
+    <span class="mbadge" id="mbadge">พฤษภาคม 2026</span>
+    <div class="sync-status"><div class="sync-dot" id="syncDot"></div><span id="syncTxt">—</span></div>
+    <button class="btn btn-blu" onclick="exportAllExcel()" style="margin-left:8px">📥 Export Excel</button>
+  </div>
+
+  <!-- TABS -->
+  <div class="navtabs">
+    <div class="navtab on" onclick="showTab(this,'tTrading')">📊 Trading Report</div>
+    <div class="navtab" onclick="showTab(this,'tStock')">📦 สต็อกสรุป</div>
+    <div class="navtab" onclick="showTab(this,'tPK')">🗂 Packaging</div>
+    <div class="navtab" onclick="showTab(this,'tRM')">🌾 วัตถุดิบ</div>
+    <div class="navtab" onclick="showTab(this,'tFZ')">❄️ Frozen</div>
+  </div>
+
+  <div class="content">
+
+    <!-- TRADING TAB -->
+    <div id="tTrading" class="tabpane on">
+      <div class="phdr">
+        <div><div class="ptitle">Trading Report — BAKERY GRP.68,78</div><div class="psub" id="tradingSub">อัพเดทอัตโนมัติจากทุก Sheet ผ่าน Firebase</div></div>
+        <button class="btn btn-out" onclick="openTradingModal()">✏️ แก้ไข Trading</button>
+      </div>
+      <div class="kgrid" id="kpiRow"></div>
+      <div class="twocol">
+        <div class="card">
+          <div class="card-hdr"><div><div class="ctitle">P&L Summary</div><div class="csub">สูตร: COGS = Beg + Purchase − Ending Stock (Auto)</div></div></div>
+          <div class="card-body p0"><table class="pltbl" id="plTbl"></table></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="card-hdr"><div class="ctitle">Cost Structure</div></div>
+            <div class="card-body">
+              <div class="clegend" id="costLeg"></div>
+              <div class="cwrap" style="height:190px"><canvas id="costChart" role="img" aria-label="Cost structure donut">Cost chart</canvas></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><div class="ctitle">Ending Stock (Auto จาก Sheet)</div></div>
+            <div class="card-body" id="progBars"></div>
+          </div>
+          <div class="card">
+            <div class="card-hdr"><div class="ctitle">P&L Bar Chart</div></div>
+            <div class="card-body"><div class="cwrap" style="height:200px"><canvas id="plChart" role="img" aria-label="P&L chart">PL chart</canvas></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="sigrow">
+        <div class="sigbox"><div class="sigline"></div><div class="sigrole">Accounting</div></div>
+        <div class="sigbox"><div class="sigline"></div><div class="sigrole">Section Bakery &amp; ASGM</div></div>
+        <div class="sigbox"><div class="sigline"></div><div class="sigrole">SGM</div></div>
+      </div>
+    </div>
+
+    <!-- STOCK TAB -->
+    <div id="tStock" class="tabpane">
+      <div class="phdr"><div><div class="ptitle">สรุปสต็อกคงเหลือทุกประเภท</div><div class="psub">รวมจาก Packaging + วัตถุดิบ + Frozen — Real-time</div></div></div>
+      <div class="threecol" id="stockKpis"></div>
+      <div class="twocol">
+        <div class="card"><div class="card-hdr"><div class="ctitle">สัดส่วนสต็อก (Donut Chart)</div></div><div class="card-body"><div class="cwrap" style="height:280px"><canvas id="stockDonut" role="img" aria-label="Stock donut">Stock donut</canvas></div></div></div>
+        <div class="card"><div class="card-hdr"><div class="ctitle">Stock Summary Table</div></div><div class="card-body p0"><table class="pltbl" id="stockSumTbl"></table></div></div>
+      </div>
+    </div>
+
+    <!-- PACKAGING TAB -->
+    <div id="tPK" class="tabpane">
+      <div class="phdr">
+        <div><div class="ptitle">Packaging คงเหลือ</div><div class="psub" id="pkSub"></div></div>
+        <div class="kcard gr" style="padding:10px 16px;min-width:0;border-radius:var(--r10)">
+          <div class="klbl" style="margin-bottom:3px">รวมทั้งสิ้น</div>
+          <div class="kval" id="pkTotalH" style="font-size:16px">฿0</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="tbar">
+          <div class="srch"><span class="srch-ico">🔍</span><input id="pkQ" placeholder="ค้นหารหัส / ชื่อรายการ..." oninput="filterTbl('pkQ','pkBody')"></div>
+          <button class="btn btn-red" onclick="openItemModal('pk',-1)">＋ เพิ่มรายการ</button>
+        </div>
+        <div class="tscroll">
+          <table class="dtbl">
+            <thead><tr>
+              <th>รหัส</th><th>รายการ</th><th>หน่วย</th>
+              <th class="r">ราคา/หน่วย</th><th class="r">Beg.Qty</th><th class="r">Recv.Qty</th>
+              <th class="r">Used Qty</th><th class="r">End.Qty</th><th class="r">มูลค่า (฿)</th><th class="r">จัดการ</th>
+            </tr></thead>
+            <tbody id="pkBody"></tbody>
+            <tfoot><tr class="tfrow"><td colspan="8" style="text-align:right;font-size:11px;padding-right:13px">รวมทั้งสิ้น</td><td class="dnum" id="pkTotalF"></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RM TAB -->
+    <div id="tRM" class="tabpane">
+      <div class="phdr">
+        <div><div class="ptitle">วัตถุดิบคงเหลือ (Raw Materials)</div><div class="psub" id="rmSub"></div></div>
+        <div class="kcard gr" style="padding:10px 16px;min-width:0;border-radius:var(--r10)">
+          <div class="klbl" style="margin-bottom:3px">รวมทั้งสิ้น</div>
+          <div class="kval" id="rmTotalH" style="font-size:16px">฿0</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="tbar">
+          <div class="srch"><span class="srch-ico">🔍</span><input id="rmQ" placeholder="ค้นหาวัตถุดิบ..." oninput="filterTbl('rmQ','rmBody')"></div>
+          <button class="btn btn-red" onclick="openItemModal('rm',-1)">＋ เพิ่มรายการ</button>
+        </div>
+        <div class="tscroll">
+          <table class="dtbl">
+            <thead><tr>
+              <th>รหัส</th><th>รายการ</th><th>หน่วย</th>
+              <th class="r">ราคา/หน่วย</th><th class="r">Beg.</th><th class="r">Recv.</th>
+              <th class="r">Used</th><th class="r">End.</th><th class="r">มูลค่า (฿)</th><th class="r">จัดการ</th>
+            </tr></thead>
+            <tbody id="rmBody"></tbody>
+            <tfoot><tr class="tfrow"><td colspan="8" style="text-align:right;font-size:11px;padding-right:13px">รวมทั้งสิ้น</td><td class="dnum" id="rmTotalF"></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FROZEN TAB -->
+    <div id="tFZ" class="tabpane">
+      <div class="phdr">
+        <div><div class="ptitle">วัตถุดิบ Frozen คงเหลือ</div><div class="psub" id="fzSub"></div></div>
+        <div class="kcard gr" style="padding:10px 16px;min-width:0;border-radius:var(--r10)">
+          <div class="klbl" style="margin-bottom:3px">รวมทั้งสิ้น</div>
+          <div class="kval" id="fzTotalH" style="font-size:16px">฿0</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="tbar">
+          <div class="srch"><span class="srch-ico">🔍</span><input id="fzQ" placeholder="ค้นหา Frozen..." oninput="filterTbl('fzQ','fzBody')"></div>
+          <button class="btn btn-red" onclick="openItemModal('fz',-1)">＋ เพิ่มรายการ</button>
+        </div>
+        <div class="tscroll">
+          <table class="dtbl">
+            <thead><tr>
+              <th>รหัส</th><th>รายการ</th><th>หน่วย</th>
+              <th class="r">ราคา/หน่วย</th><th class="r">Beg.</th><th class="r">Recv.</th>
+              <th class="r">Used</th><th class="r">End.</th><th class="r">มูลค่า (฿)</th><th class="r">จัดการ</th>
+            </tr></thead>
+            <tbody id="fzBody"></tbody>
+            <tfoot><tr class="tfrow"><td colspan="8" style="text-align:right;font-size:11px;padding-right:13px">รวมทั้งสิ้น</td><td class="dnum" id="fzTotalF"></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /app -->
+
+<!-- ITEM MODAL -->
+<div class="modal-bg" id="itemModal">
+<div class="modal">
+  <h3 id="itemModalTitle">เพิ่มรายการ</h3>
+  <div class="mfield">
+    <label>รหัสสินค้า — พิมพ์เพื่อ VLookup จาก DATA (155,855 รายการ)</label>
+    <div class="vl-wrap">
+      <input type="text" id="mCode" placeholder="กรอกรหัสหรือพิมพ์ชื่อสินค้า..." oninput="doVlookup()" autocomplete="off">
+      <div class="vl-drop" id="vlDrop"></div>
+    </div>
+  </div>
+  <div class="mfield"><label>ชื่อรายการ</label><input type="text" id="mName" placeholder="ชื่อสินค้า (Auto fill)"></div>
+  <div class="mgrid2">
+    <div class="mfield"><label>หน่วยนับ</label><input type="text" id="mUnit" placeholder="ชิ้น / กก. / ถุง ..."></div>
+    <div class="mfield"><label>ราคาต่อหน่วย (฿)</label><input type="number" id="mPrice" placeholder="0.00" step="0.01" oninput="autoCalc()"></div>
+  </div>
+  <div class="mgrid3">
+    <div class="mfield"><label>Beg. Qty (ต้นงวด)</label><input type="number" id="mBeg" placeholder="0" step="0.001" oninput="autoCalc()"></div>
+    <div class="mfield"><label>Recv. Qty (รับ)</label><input type="number" id="mRecv" placeholder="0" step="0.001" oninput="autoCalc()"></div>
+    <div class="mfield"><label>Used Qty (ใช้)</label><input type="number" id="mUsed" placeholder="0" step="0.001" oninput="autoCalc()"></div>
+  </div>
+  <div class="mgrid2">
+    <div class="mfield"><label>End. Qty (= Beg+Recv−Used)</label><input type="number" id="mEnd" readonly></div>
+    <div class="mfield"><label>มูลค่า (= End × Price)</label><input type="number" id="mTotal" readonly></div>
+  </div>
+  <div class="mbtns">
+    <button class="btn btn-out" onclick="closeItemModal()">ยกเลิก</button>
+    <button class="btn btn-grn" onclick="saveItem()">💾 บันทึก</button>
+  </div>
+</div>
+</div>
+
+<!-- TRADING MODAL -->
+<div class="modal-bg" id="tradingModal">
+<div class="modal" style="max-width:660px">
+  <h3>✏️ แก้ไข Trading Report</h3>
+  <div class="mgrid2">
+    <div class="mfield"><label>ยอดขาย (Sales)</label><input type="number" id="tSales" oninput="tradingPreview()"></div>
+    <div class="mfield"><label>Beginning Stock</label><input type="number" id="tBeg" oninput="tradingPreview()"></div>
+  </div>
+  <div class="mgrid2">
+    <div class="mfield"><label>Purchase / Transfer</label><input type="number" id="tPurch" oninput="tradingPreview()"></div>
+    <div class="mfield"><label>Labour Cost</label><input type="number" id="tLabour" oninput="tradingPreview()"></div>
+  </div>
+  <div class="mgrid3">
+    <div class="mfield"><label>ค่าการผลิต</label><input type="number" id="tProd" oninput="tradingPreview()"></div>
+    <div class="mfield"><label>Transportation</label><input type="number" id="tTrans" oninput="tradingPreview()"></div>
+    <div class="mfield"><label>Shrinkage</label><input type="number" id="tShrink" oninput="tradingPreview()"></div>
+  </div>
+  <div id="tPreviewBox" style="background:var(--g05);border-radius:10px;padding:16px;border:1px solid var(--bdr)"></div>
+  <div class="mbtns">
+    <button class="btn btn-out" onclick="document.getElementById('tradingModal').classList.remove('show')">ยกเลิก</button>
+    <button class="btn btn-grn" onclick="saveTradingData()">💾 บันทึกและ Sync Firebase</button>
+  </div>
+</div>
+</div>
+
+<script>
+// ============================================================
+// STORES DATA (from ALL_STORE.xlsx)
+// ============================================================
+const STORES_DB=[{"id":1,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลาดพร้าว 1","username":"store001","password":"bk001@2024"},{"id":2,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแจ้งวัฒนะ 2","username":"store002","password":"bk002@2024"},{"id":3,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาศรีนครินทร์ 3","username":"store003","password":"bk003@2024"},{"id":4,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางบอน 4","username":"store004","password":"bk004@2024"},{"id":5,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชลบุรี 5","username":"store005","password":"bk005@2024"},{"id":6,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเชียงใหม่ 6","username":"store006","password":"bk006@2024"},{"id":7,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครราชสีมา 7","username":"store007","password":"bk007@2024"},{"id":8,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขารังสิต 8","username":"store008","password":"bk008@2024"},{"id":9,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาหาดใหญ่ 9","username":"store009","password":"bk009@2024"},{"id":10,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอุดรธานี 10","username":"store010","password":"bk010@2024"},{"id":11,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพิษณุโลก 11","username":"store011","password":"bk011@2024"},{"id":12,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาขอนแก่น 12","username":"store012","password":"bk012@2024"},{"id":13,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุราษฎร์ธานี 13","username":"store013","password":"bk013@2024"},{"id":14,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอุบลราชธานี 14","username":"store014","password":"bk014@2024"},{"id":15,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาระยอง 15","username":"store015","password":"bk015@2024"},{"id":16,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครสวรรค์ 16","username":"store016","password":"bk016@2024"},{"id":17,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาจรัญสนิทวงศ์ 17","username":"store017","password":"bk017@2024"},{"id":18,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสาทร 18","username":"store018","password":"bk018@2024"},{"id":19,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครปฐม 19","username":"store019","password":"bk019@2024"},{"id":20,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุรินทร์ 20","username":"store020","password":"bk020@2024"},{"id":21,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสามเสน 21","username":"store021","password":"bk021@2024"},{"id":22,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครศรีธรรมราช 22","username":"store022","password":"bk022@2024"},{"id":23,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเชียงราย 23","username":"store023","password":"bk023@2024"},{"id":24,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสกลนคร 24","username":"store024","password":"bk024@2024"},{"id":25,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุพรรณบุรี 25","username":"store025","password":"bk025@2024"},{"id":26,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาจันทบุรี 26","username":"store026","password":"bk026@2024"},{"id":27,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาภูเก็ต 27","username":"store027","password":"bk027@2024"},{"id":28,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาร้อยเอ็ด 28","username":"store028","password":"bk028@2024"},{"id":29,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาตรัง 29","username":"store029","password":"bk029@2024"},{"id":30,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสระแก้ว 30","username":"store030","password":"bk030@2024"},{"id":31,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเกาะสมุย 31","username":"store031","password":"bk031@2024"},{"id":32,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบุรีรัมย์ 32","username":"store032","password":"bk032@2024"},{"id":33,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาศรีสะเกษ 33","username":"store033","password":"bk033@2024"},{"id":34,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลำพูน 34","username":"store034","password":"bk034@2024"},{"id":35,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากระบี่ 35","username":"store035","password":"bk035@2024"},{"id":36,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเพชรบุรี 36","username":"store036","password":"bk036@2024"},{"id":37,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชัยภูมิ 37","username":"store037","password":"bk037@2024"},{"id":38,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสระบุรี 38","username":"store038","password":"bk038@2024"},{"id":39,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาปราณบุรี 39","username":"store039","password":"bk039@2024"},{"id":40,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาฉะเชิงเทรา 40","username":"store040","password":"bk040@2024"},{"id":41,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเชียงใหม่2 41","username":"store041","password":"bk041@2024"},{"id":42,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขารามอินทรา 42","username":"store042","password":"bk042@2024"},{"id":43,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชุมพร 43","username":"store043","password":"bk043@2024"},{"id":44,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพัทยา 44","username":"store044","password":"bk044@2024"},{"id":45,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากำแพงเพชร 45","username":"store045","password":"bk045@2024"},{"id":46,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากาญจนบุรี 46","username":"store046","password":"bk046@2024"},{"id":47,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลพบุรี 47","username":"store047","password":"bk047@2024"},{"id":48,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาหนองคาย 48","username":"store048","password":"bk048@2024"},{"id":49,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาราชบุรี 49","username":"store049","password":"bk049@2024"},{"id":50,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแม่ริม 50","username":"store050","password":"bk050@2024"},{"id":51,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอยุธยา 51","username":"store051","password":"bk051@2024"},{"id":52,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลำปาง 52","username":"store052","password":"bk052@2024"},{"id":53,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาหัวหิน 53","username":"store053","password":"bk053@2024"},{"id":54,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาคลองหลวง 54","username":"store054","password":"bk054@2024"},{"id":55,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเลย 55","username":"store055","password":"bk055@2024"},{"id":56,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเพชรบูรณ์ 56","username":"store056","password":"bk056@2024"},{"id":57,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางพลี 57","username":"store057","password":"bk057@2024"},{"id":58,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขามุกดาหาร 58","username":"store058","password":"bk058@2024"},{"id":59,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสตูล 59","username":"store059","password":"bk059@2024"},{"id":60,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาตราด 60","username":"store060","password":"bk060@2024"},{"id":61,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชุมแพ 61","username":"store061","password":"bk061@2024"},{"id":62,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาราไวย์ 62","username":"store062","password":"bk062@2024"},{"id":63,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครพนม 63","username":"store063","password":"bk063@2024"},{"id":64,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเกาะพะงัน 64","username":"store064","password":"bk064@2024"},{"id":65,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบึงกาฬ 65","username":"store065","password":"bk065@2024"},{"id":66,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพัทยาเหนือ 66","username":"store066","password":"bk066@2024"},{"id":67,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแม่สาย 67","username":"store067","password":"bk067@2024"},{"id":68,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาศาลายา 68","username":"store068","password":"bk068@2024"},{"id":69,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพัทลุง 69","username":"store069","password":"bk069@2024"},{"id":70,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุโขทัย 70","username":"store070","password":"bk070@2024"},{"id":71,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาป่าตอง 71","username":"store071","password":"bk071@2024"},{"id":72,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสมุทรสาคร 72","username":"store072","password":"bk072@2024"},{"id":73,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแม่สอด 73","username":"store073","password":"bk073@2024"},{"id":74,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาปากช่อง 74","username":"store074","password":"bk074@2024"},{"id":75,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาถลาง 75","username":"store075","password":"bk075@2024"},{"id":76,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาระนอง 76","username":"store076","password":"bk076@2024"},{"id":77,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาละไม 77","username":"store077","password":"bk077@2024"},{"id":78,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากัลปพฤกษ์ 78","username":"store078","password":"bk078@2024"},{"id":79,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขายโสธร 79","username":"store079","password":"bk079@2024"},{"id":80,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขามหาสารคาม 80","username":"store080","password":"bk080@2024"},{"id":81,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาฝาง 81","username":"store081","password":"bk081@2024"},{"id":82,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครนายก 82","username":"store082","password":"bk082@2024"},{"id":83,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครอินทร์ 83","username":"store083","password":"bk083@2024"},{"id":84,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบ้านเพ 84","username":"store084","password":"bk084@2024"},{"id":85,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาทุ่งสง 85","username":"store085","password":"bk085@2024"},{"id":86,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาศรีนครินทร์2 86","username":"store086","password":"bk086@2024"},{"id":87,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพะเยา 87","username":"store087","password":"bk087@2024"},{"id":89,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพิษณุโลก2 89","username":"store089","password":"bk089@2024"},{"id":91,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาตลาดเมืองใหม่ 91","username":"store091","password":"bk091@2024"},{"id":92,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาอุดรธานี 92","username":"store092","password":"bk092@2024"},{"id":93,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาทุ่งสง 93","username":"store093","password":"bk093@2024"},{"id":94,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาตลาดย่าโม 94","username":"store094","password":"bk094@2024"},{"id":95,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาศรีราชา 95","username":"store095","password":"bk095@2024"},{"id":96,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาทาวน์อินทาวน์ 96","username":"store096","password":"bk096@2024"},{"id":97,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาถนนจันทน์ 97","username":"store097","password":"bk097@2024"},{"id":98,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาตลาดนานาเจริญ 98","username":"store098","password":"bk098@2024"},{"id":100,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแพร่ 100","username":"store100","password":"bk100@2024"},{"id":101,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเกาะช้าง 101","username":"store101","password":"bk101@2024"},{"id":102,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครราชสีมา2 102","username":"store102","password":"bk102@2024"},{"id":103,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาน่าน 103","username":"store103","password":"bk103@2024"},{"id":104,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอ่าวนาง 104","username":"store104","password":"bk104@2024"},{"id":105,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากะรน 105","username":"store105","password":"bk105@2024"},{"id":106,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาวารินชำราบ 106","username":"store106","password":"bk106@2024"},{"id":107,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาหนองบัวลำภู 107","username":"store107","password":"bk107@2024"},{"id":108,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาหนองจอก 108","username":"store108","password":"bk108@2024"},{"id":109,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแหลมฉบัง 109","username":"store109","password":"bk109@2024"},{"id":110,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาประจวบคีรีขันธ์ 110","username":"store110","password":"bk110@2024"},{"id":111,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเพชรเกษม 111","username":"store111","password":"bk111@2024"},{"id":112,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางปู 112","username":"store112","password":"bk112@2024"},{"id":113,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาวังหิน 113","username":"store113","password":"bk113@2024"},{"id":114,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสิงห์บุรี 114","username":"store114","password":"bk114@2024"},{"id":115,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางบัวทอง 115","username":"store115","password":"bk115@2024"},{"id":116,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากาฬสินธุ์ 116","username":"store116","password":"bk116@2024"},{"id":117,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอุดมสุข 117","username":"store117","password":"bk117@2024"},{"id":118,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขารามคำแหง(สัมมากร) 118","username":"store118","password":"bk118@2024"},{"id":119,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพิจิตร 119","username":"store119","password":"bk119@2024"},{"id":120,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาปทุมธานี 120","username":"store120","password":"bk120@2024"},{"id":121,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบดินทรเดชา 121","username":"store121","password":"bk121@2024"},{"id":122,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาประชาอุทิศ 122","username":"store122","password":"bk122@2024"},{"id":123,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุขุมวิท71 123","username":"store123","password":"bk123@2024"},{"id":124,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานวมินทร์70 124","username":"store124","password":"bk124@2024"},{"id":125,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชะอำ 125","username":"store125","password":"bk125@2024"},{"id":126,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอ่อนนุช 126","username":"store126","password":"bk126@2024"},{"id":127,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุขสวัสดิ์ 127","username":"store127","password":"bk127@2024"},{"id":128,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขากบินทร์บุรี 128","username":"store128","password":"bk128@2024"},{"id":129,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลาดกระบัง 129","username":"store129","password":"bk129@2024"},{"id":130,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานาทองเจริญ 130","username":"store130","password":"bk130@2024"},{"id":131,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบ่อวิน 131","username":"store131","password":"bk131@2024"},{"id":132,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสัตหีบ 132","username":"store132","password":"bk132@2024"},{"id":133,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขารามคำแหง24 133","username":"store133","password":"bk133@2024"},{"id":134,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอมตะนคร 134","username":"store134","password":"bk134@2024"},{"id":135,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางคอแหลม 135","username":"store135","password":"bk135@2024"},{"id":136,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาขอนแก่น2 136","username":"store136","password":"bk136@2024"},{"id":137,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาวงศกร2 137","username":"store137","password":"bk137@2024"},{"id":138,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเหม่งจ๋าย 138","username":"store138","password":"bk138@2024"},{"id":139,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสุขุมวิท22 139","username":"store139","password":"bk139@2024"},{"id":140,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาถนนจันทน์ 140","username":"store140","password":"bk140@2024"},{"id":141,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาลำลูกกา 141","username":"store141","password":"bk141@2024"},{"id":142,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแพรกษา 142","username":"store142","password":"bk142@2024"},{"id":143,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาประดิษฐ์มนูธรรม 143","username":"store143","password":"bk143@2024"},{"id":144,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาตลาดรุ่งโรจน์(คลอง4) 144","username":"store144","password":"bk144@2024"},{"id":145,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพงษ์เพชร 145","username":"store145","password":"bk145@2024"},{"id":146,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอุตรดิตถ์ 146","username":"store146","password":"bk146@2024"},{"id":147,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเมืองทอง 147","username":"store147","password":"bk147@2024"},{"id":148,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเลียบคลอง2 148","username":"store148","password":"bk148@2024"},{"id":149,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอ้อมน้อย 149","username":"store149","password":"bk149@2024"},{"id":150,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสนามบินน้ำ 150","username":"store150","password":"bk150@2024"},{"id":151,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเทพรักษ์ 151","username":"store151","password":"bk151@2024"},{"id":152,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสมุทรสงคราม 152","username":"store152","password":"bk152@2024"},{"id":153,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเวียงสระ 153","username":"store153","password":"bk153@2024"},{"id":154,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาปราจีนบุรี 154","username":"store154","password":"bk154@2024"},{"id":155,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาปิ่นเกล้า 155","username":"store155","password":"bk155@2024"},{"id":156,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสมุทรปราการ 156","username":"store156","password":"bk156@2024"},{"id":157,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครราชสีมา3 (เซฟวัน) 157","username":"store157","password":"bk157@2024"},{"id":158,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขานครสวรรค์ 2 (พรหมนิมิต) 158","username":"store158","password":"bk158@2024"},{"id":159,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอุดรธานี 2 (บ้านเลื่อม) 159","username":"store159","password":"bk159@2024"},{"id":160,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขามหาชัย 160","username":"store160","password":"bk160@2024"},{"id":161,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาขอนแก่น3 (บ้านโนนม่วง) 161","username":"store161","password":"bk161@2024"},{"id":162,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอมตะนคร 2 162","username":"store162","password":"bk162@2024"},{"id":163,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาสงขลา 163","username":"store163","password":"bk163@2024"},{"id":164,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาชัยนาท 164","username":"store164","password":"bk164@2024"},{"id":165,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาถนนศรีอยุธยา 165","username":"store165","password":"bk165@2024"},{"id":166,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาราไวย์ 2 166","username":"store166","password":"bk166@2024"},{"id":167,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเชียงใหม่ (จอมทอง) 167","username":"store167","password":"bk167@2024"},{"id":168,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบ้านบึง (ชลบุรี) 168","username":"store168","password":"bk168@2024"},{"id":169,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพังงา 169","username":"store169","password":"bk169@2024"},{"id":170,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาอำนาจเจริญ 170","username":"store170","password":"bk170@2024"},{"id":171,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาจอหอ (นครราชสีมา) 171","username":"store171","password":"bk171@2024"},{"id":172,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบ้านไผ่ 172","username":"store172","password":"bk172@2024"},{"id":175,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแฮปปี้แทท (ฟอเรสเทียส์ - บางนา) 175","username":"store175","password":"bk175@2024"},{"id":300,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขาตลาดวงศกร 300","username":"store300","password":"bk300@2024"},{"id":301,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพระราม4 301","username":"store301","password":"bk301@2024"},{"id":302,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาทองหล่อ 302","username":"store302","password":"bk302@2024"},{"id":303,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาศิริมังคลาจารย์ 303","username":"store303","password":"bk303@2024"},{"id":350,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขารามอินทรา กม.4 350","username":"store350","password":"bk350@2024"},{"id":351,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาซิโนพาร์ค 351","username":"store351","password":"bk351@2024"},{"id":352,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาพัฒนาการ 352","username":"store352","password":"bk352@2024"},{"id":402,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าเอเอฟซี-บางนา 402","username":"store402","password":"bk402@2024"},{"id":403,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเอฟซี ลาดกระบัง 403","username":"store403","password":"bk403@2024"},{"id":405,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเอฟซี แหลมฉบัง 405","username":"store405","password":"bk405@2024"},{"id":500,"name":"บมจ.ซีพี แอ็กซ์ตร้า สยามโฟรเซ่น สาขานาเกลือ 500","username":"store500","password":"bk500@2024"},{"id":528,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแจ้งวัฒนะ 528","username":"store528","password":"bk528@2024"},{"id":801,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาแจ้งวัฒนะ 801","username":"store801","password":"bk801@2024"},{"id":804,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาบางบอน 804","username":"store804","password":"bk804@2024"},{"id":806,"name":"Ningbo Beicang (Tmall) 806","username":"store806","password":"bk806@2024"},{"id":851,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง วังน้อย 851","username":"store851","password":"bk851@2024"},{"id":852,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง บางนา 852","username":"store852","password":"bk852@2024"},{"id":853,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง วังน้อย2 853","username":"store853","password":"bk853@2024"},{"id":854,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง วังน้อย2 854","username":"store854","password":"bk854@2024"},{"id":855,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง วังน้อย2 855","username":"store855","password":"bk855@2024"},{"id":856,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าเอเอฟซี บางนา 856","username":"store856","password":"bk856@2024"},{"id":860,"name":"บริษัท ซีพี แอ็กซ์ตร้า คลังสินค้าซีดีซี วังน้อย 860","username":"store860","password":"bk860@2024"},{"id":864,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง HDC 864","username":"store864","password":"bk864@2024"},{"id":865,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารแห้ง HDC 865","username":"store865","password":"bk865@2024"},{"id":866,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเอฟซี ลาดกระบัง 866","username":"store866","password":"bk866@2024"},{"id":867,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเอฟซี บางกอกพอร์ต 867","username":"store867","password":"bk867@2024"},{"id":868,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาเอฟซี แหลมฉบัง 868","username":"store868","password":"bk868@2024"},{"id":900,"name":"WH Stocking Dummy 900","username":"store900","password":"bk900@2024"},{"id":920,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าซีดีซี วังน้อย 920","username":"store920","password":"bk920@2024"},{"id":951,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารสด วังน้อย 951","username":"store951","password":"bk951@2024"},{"id":952,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าโคราช 952","username":"store952","password":"bk952@2024"},{"id":953,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารสด มหาชัย 953","username":"store953","password":"bk953@2024"},{"id":954,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารสด มหาชัย 954","username":"store954","password":"bk954@2024"},{"id":959,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารสด เชียงใหม่ 959","username":"store959","password":"bk959@2024"},{"id":960,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าอาหารสด ลำพูน 960","username":"store960","password":"bk960@2024"},{"id":970,"name":"บมจ.ซีพี แอ็กซ์ตร้า คลังสินค้าซีดีซี วังน้อย 970","username":"store970","password":"bk970@2024"},{"id":973,"name":"บริษัท ซีพี แอ็กซ์ตร้า คลังสินค้าซีดีซี วังน้อย 973","username":"store973","password":"bk973@2024"},{"id":990,"name":"บมจ.ซีพี แอ็กซ์ตร้า สาขาร้านค้าเสมือนจริง 990","username":"store990","password":"bk990@2024"}];
+const DEF_PK=[{"code":"932783","name":"ARO กล่องแซนวิช ใส 50ชิ้นx1","price":0.9,"unit":"ชิ้น","beg":8.0,"recv":750.0,"used":158.0,"end":600.0,"total":540.0},{"code":"875862","name":"RM_กล่องเค้กโรล 8ชิ้น 200ชุดx1","price":6.35,"unit":"ใบ","beg":200.0,"recv":0.0,"used":100.0,"end":100.0,"total":635.0},{"code":"983759","name":"RM_กล่องเครปเค้ก MAK06 400ชุดx1","price":3.0,"unit":"ใบ","beg":50.0,"recv":0.0,"used":50.0,"end":0.0,"total":0.0},{"code":"303819","name":"RM_กล่องขนมบรรจุ 3 ชิ้น 450ชุดx1","price":2.85,"unit":"ชิ้น","beg":2000.0,"recv":900.0,"used":2450.0,"end":450.0,"total":1282.5},{"code":"738544","name":"RM_กล่องบาร์สเบิร์น MAK08 120ชุดx1","price":16.05,"unit":"ใบ","beg":25.0,"recv":0.0,"used":0.0,"end":25.0,"total":401.25},{"code":"603747","name":"RM_กล่องพาย 4 ชิ้น PA01R 300ชุดx1","price":2.9,"unit":"ใบ","beg":1500.0,"recv":900.0,"used":1900.0,"end":500.0,"total":1450.0},{"code":"374542","name":"RM_สติ๊กเกอร์คาราเมลเครป 300ชx1","price":0.5,"unit":"ชิ้น","beg":80.0,"recv":0.0,"used":0.0,"end":80.0,"total":40.0},{"code":"297836","name":"RM_สติ๊กเกอร์วานิลาเครปเค้ก 300ชx1","price":0.5,"unit":"ชิ้น","beg":80.0,"recv":0.0,"used":0.0,"end":80.0,"total":40.0},{"code":"792831","name":"RM_สายคาดสวิสคอฟฟี่โรล 300 ชิ้นx1","price":2.0,"unit":"ชิ้น","beg":80.0,"recv":0.0,"used":30.0,"end":50.0,"total":100.0},{"code":"225705","name":"RM_สายคาดสวิสมิลค์โรล 300 ชิ้นx1","price":2.0,"unit":"ชิ้น","beg":0.0,"recv":300.0,"used":100.0,"end":200.0,"total":400.0},{"code":"898651","name":"เอโร่ถุงร้อน(6\"x9\") ขนาดบรรจุ1กก.","price":63.17,"unit":"แพ็ค","beg":6.0,"recv":0.0,"used":2.0,"end":4.0,"total":252.68},{"code":"930789","name":"กระดาษตัด 16x10 cm 500แผ่นx6แพ็ค","price":65.0,"unit":"แพ็ค","beg":1.0,"recv":0.0,"used":0.0,"end":1.0,"total":65.0},{"code":"925502","name":"กระดาษวงกลม STAR 27ซม.X500ชิ้นX1","price":1.0,"unit":"ชิ้น","beg":500.0,"recv":0.0,"used":0.0,"end":500.0,"total":500.0},{"code":"929657","name":"กระดาษวงกลมสีแดงอ่อน27ซมx500ชx1","price":1.0,"unit":"ชิ้น","beg":250.0,"recv":0.0,"used":0.0,"end":250.0,"total":250.0},{"code":"779593","name":"RM_สติ๊กเกอร์ปังไส้กรอก 300 ชิ้น","price":1.0,"unit":"ชิ้น","beg":0.0,"recv":600.0,"used":200.0,"end":400.0,"total":400.0},{"code":"281556","name":"RM_สติ๊กเกอร์เฟรช 1,000 ชิ้น*1","price":0.35,"unit":"ชิ้น","beg":1000.0,"recv":5000.0,"used":3000.0,"end":3000.0,"total":1050.0},{"code":"204827","name":"กระทงขนมสีแดง 1000 x 6 แพ็ค","price":200.0,"unit":"แถว","beg":42.0,"recv":0.0,"used":0.0,"end":42.0,"total":8400.0},{"code":"377405","name":"RM_สายคาดทาร์ตไข่เค็ม200ชิ้น*1","price":1.25,"unit":"ชิ้น","beg":0.0,"recv":400.0,"used":50.0,"end":350.0,"total":437.5},{"code":"328980","name":"RM_ถุงขนมปังบริยอช 30 ชิ้น*1","price":5.4,"unit":"ชิ้น","beg":30.0,"recv":240.0,"used":270.0,"end":0.0,"total":0.0},{"code":"868629","name":"กระทงฟอยส์สีเงิน 500 X 6 แพ็ค","price":176.5,"unit":"แพ็ค","beg":18.0,"recv":12.0,"used":6.0,"end":24.0,"total":4236.0},{"code":"919757","name":"กล่อง 9 ช่อง 100ชิ้นx1","price":2.9,"unit":"ชิ้น","beg":2500.0,"recv":2500.0,"used":4000.0,"end":1000.0,"total":2900.0},{"code":"332308","name":"กล่อง SNACK BOX 300 ใบ x 1","price":2.4,"unit":"ใบ","beg":300.0,"recv":0.0,"used":0.0,"end":300.0,"total":720.0},{"code":"921130","name":"กล่องคุกกี้ 5 ชิ้น 200ชิ้น *1","price":2.1,"unit":"ชิ้น","beg":400.0,"recv":200.0,"used":-100.0,"end":700.0,"total":1470.0},{"code":"399180","name":"กล่อง6ช่องฝาในตัวMAK03-1 300ชนx1","price":3.2,"unit":"ชิ้น","beg":2100.0,"recv":0.0,"used":300.0,"end":1800.0,"total":5760.0},{"code":"868294","name":"กล่องเค้กโบราณ 1000 ชิ้น","price":3.25,"unit":"ชิ้น","beg":4500.0,"recv":0.0,"used":0.0,"end":4500.0,"total":14625.0},{"code":"369481","name":"RM_สายคาดคุกกี้เชฟพลอย200ชิ้น*1","price":0.95,"unit":"ชิ้น","beg":0.0,"recv":200.0,"used":100.0,"end":100.0,"total":95.0},{"code":"928469","name":"กล่องเค้กโรล PT1H2C 150 ชุด x 1","price":3.1,"unit":"ชุด","beg":300.0,"recv":300.0,"used":150.0,"end":450.0,"total":1395.0},{"code":"927370","name":"กล่องเบเกอรี่ MAK54 200 ชุด x1","price":2.7,"unit":"ชิ้น","beg":800.0,"recv":200.0,"used":0.0,"end":1000.0,"total":2700.0},{"code":"925386","name":"กล่องเบเกอรี่H6ล็อคX1000ชิ้นX1","price":1.16,"unit":"ชิ้น","beg":1000.0,"recv":3000.0,"used":2400.0,"end":1600.0,"total":1855.9999999999998},{"code":"923864","name":"กล่องใหญ่พรีเมียม X 50 ใบ","price":15.2,"unit":"ใบ","beg":100.0,"recv":200.0,"used":150.0,"end":150.0,"total":2280.0},{"code":"919756","name":"กล่องกลาง 100ชิ้นx1","price":4.65,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"919755","name":"กล่องขนมแพค3 200ชิ้นx1","price":2.85,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"921129","name":"กล่องขนมปัง 4 ชิ้น 100x1","price":4.7,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"871971","name":"กล่องทาร์ต 2 ช่อง MAK32 300ชุดx1","price":2.5,"unit":"ชุด","beg":2100.0,"recv":300.0,"used":1400.0,"end":1000.0,"total":2500.0},{"code":"919758","name":"กล่องพาย 4 ชิ้น 100ชิ้น x1","price":2.9,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"927369","name":"กล่องมัฟฟิน MAK92 150ชุด x1","price":3.3,"unit":"ชุด","beg":0.0,"recv":150.0,"used":75.0,"end":75.0,"total":247.5},{"code":"922252","name":"ถาด6ช่องเล็ก PSดำ+ฝาPET250PCSx1","price":1.6,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":0.0,"end":200.0,"total":320.0},{"code":"922253","name":"ถาด6ช่องใหญ่ PET 100 PCS X 1","price":3.2,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"298016","name":"ถาดฟอยล์(เซ็ตถาด,ฝา)6303-I 400ชน","price":6.6,"unit":"ชิ้น","beg":1300.0,"recv":0.0,"used":500.0,"end":800.0,"total":5280.0},{"code":"326124","name":"ถาดฟอยล์สีเงิน 45761 400ชิ้นx1","price":9.0,"unit":"ชิ้น","beg":800.0,"recv":0.0,"used":0.0,"end":800.0,"total":7200.0},{"code":"922289","name":"ถุงIPP ARO GOLD 5.5\"X14.5\"1000x1","price":0.788,"unit":"ใบ","beg":1000.0,"recv":1000.0,"used":1000.0,"end":1000.0,"total":788.0},{"code":"361095","name":"RM_กล่องทาร์ต4ชิ้น(MAK13)200ช*1","price":5.0,"unit":"ใบ","beg":280.0,"recv":0.0,"used":80.0,"end":200.0,"total":1000.0},{"code":"339049","name":"RM_กล่องฝาพับเรียบ 400ชิ้น *1","price":2.9,"unit":"ใบ","beg":400.0,"recv":0.0,"used":50.0,"end":350.0,"total":1015.0},{"code":"922290","name":"ถุงIPP ARO GOLD 8.5\"X12.5\"1000x1","price":0.799,"unit":"ใบ","beg":0.0,"recv":7000.0,"used":3500.0,"end":3500.0,"total":2796.5},{"code":"922291","name":"ถุงIPP ARO GOLD 9\"X15.5\"1000x1","price":0.82,"unit":"ใบ","beg":2200.0,"recv":1000.0,"used":0.0,"end":3200.0,"total":2624.0},{"code":"649807","name":"ถุงกระดาษคราฟสีขาว 300 ใบ X1","price":3.5,"unit":"ใบ","beg":800.0,"recv":1200.0,"used":800.0,"end":1200.0,"total":4200.0},{"code":"922164","name":"ถุงขนมปัง ARO GOLD9.5\"X17.5\"1500ใบ","price":0.72,"unit":"ใบ","beg":1500.0,"recv":4500.0,"used":5500.0,"end":500.0,"total":360.0},{"code":"626482","name":"ถุงขนมปังเวียนนา4.5\"*25\"*2000ชน*1","price":0.53,"unit":"ชิ้น","beg":1900.0,"recv":0.0,"used":100.0,"end":1800.0,"total":954.0},{"code":"925516","name":"สติ๊กเกอร์ ARO X APRIL'S 3000 ชX1","price":0.35,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":0.0,"end":200.0,"total":70.0},{"code":"925515","name":"สติ๊กเกอร์ ARO สายคาดแดง 3000 ชX1","price":0.68,"unit":"ชิ้น","beg":9600.0,"recv":18000.0,"used":9600.0,"end":18000.0,"total":12240.0},{"code":"932630","name":"สติ๊กเกอร์เค้กกล้วยหอม1500ช.x1","price":0.3,"unit":"ชิ้น","beg":500.0,"recv":0.0,"used":500.0,"end":0.0,"total":0.0},{"code":"382068","name":"สติ๊กเกอร์กล้วยหอมนูเลล่า1500ชน","price":0.3,"unit":"ชิ้น","beg":1250.0,"recv":0.0,"used":50.0,"end":1200.0,"total":360.0},{"code":"871423","name":"สติ๊กเกอร์ครัวซองต์ช็อกโกแลต 500ช","price":0.36,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"308634","name":"สติ๊กเกอร์สายคาดชิโอะปัง 500ชน.x1","price":0.65,"unit":"ชิ้น","beg":1500.0,"recv":500.0,"used":1200.0,"end":800.0,"total":520.0},{"code":"198389","name":"สติ๊กเกอร์สายคาดชีตทาร์ต1500ช.x1","price":0.9,"unit":"ชิ้น","beg":700.0,"recv":1500.0,"used":700.0,"end":1500.0,"total":1350.0},{"code":"231417","name":"สติ๊กเกอร์สายคาดทอฟฟี่เค้ก 1500ชน.","price":0.9,"unit":"ชิ้น","beg":300.0,"recv":0.0,"used":0.0,"end":300.0,"total":270.0},{"code":"229362","name":"สติ๊กเกอร์อัลมอนด์ดีไลท์ 500ซ.x1","price":0.92,"unit":"ชิ้น","beg":400.0,"recv":1500.0,"used":500.0,"end":1400.0,"total":1288.0},{"code":"274795","name":"สายคาดเค้กหมูหยองเต้าเจี๊ยว120ช","price":1.19,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":0.0,"end":200.0,"total":238.0},{"code":"765546","name":"สายคาดขนมปังใบเตยมะพร้าว 500ชx1","price":1.41,"unit":"ชิ้น","beg":800.0,"recv":1000.0,"used":0.0,"end":1800.0,"total":2538.0},{"code":"661179","name":"สายคาดช็อกโกราสเบอร์รี่ทาร์ต500ชx1","price":0.96,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":0.0,"end":200.0,"total":192.0},{"code":"802837","name":"ถุงขนมปังซันเบลส์โฮลวีท960ก*3000ใบ","price":2.0,"unit":"ใบ","beg":2950.0,"recv":0.0,"used":250.0,"end":2700.0,"total":5400.0},{"code":"802838","name":"ถุงขนมปังซันเบลส์โฮลวีท480ก*3000ใบ","price":1.75,"unit":"ใบ","beg":4950.0,"recv":0.0,"used":250.0,"end":4700.0,"total":8225.0},{"code":"309568","name":"สายคาดชีสทาร์ตสตรอเบอรี่1500ชนx1","price":0.9,"unit":"ชิ้น","beg":700.0,"recv":0.0,"used":0.0,"end":700.0,"total":630.0},{"code":"154796","name":"ถุงบีบซีลอัลตร้า18นิ้ว สีฟ้า","price":2500.0,"unit":"กล่อง","beg":2.0,"recv":1.0,"used":1.0,"end":2.0,"total":5000.0},{"code":"240533","name":"RM_สติ๊กเกอร์ชิโอะปังไส้แฮม300ช*1","price":1.3,"unit":"ชิ้น","beg":0.0,"recv":300.0,"used":0.0,"end":300.0,"total":390.0},{"code":"289161","name":"RM_สติ๊กเกอร์ทาร์ตไข่ชาไทย300ช*1","price":1.2,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"367849","name":"RM_สติ๊กเกอร์ชิโอะไส้กรอก300ช*1","price":1.3,"unit":"ชิ้น","beg":0.0,"recv":300.0,"used":0.0,"end":300.0,"total":390.0},{"code":"757837","name":"สายคาดหมูหยองคัสตาร์ดไข่เค็ม500ช","price":1.23,"unit":"ชิ้น","beg":0.0,"recv":500.0,"used":500.0,"end":0.0,"total":0.0},{"code":"976279","name":"RM_สติ๊กเกอร์เฮอร์ซีส์300ชิ้น*1","price":1.2,"unit":"ชิ้น","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"334569","name":"RM_กล่องฝาพับ ใหญ่ 140ชิ้น*1","price":13.6,"unit":"ชิ้น","beg":100.0,"recv":0.0,"used":100.0,"end":0.0,"total":0.0},{"code":"709101","name":"RM_กล่องกลาง PT1H2A 200ชุด*1","price":4.65,"unit":"ชิ้น","beg":200.0,"recv":600.0,"used":200.0,"end":600.0,"total":2790.0},{"code":"726624","name":"ถาดฟอยล์4575-I(เช็ดถาด,ฝา)200ชน*1","price":7.0,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":100.0,"end":100.0,"total":700.0},{"code":"195653","name":"กล่องใส้เค้ก 1*25 ชิ้น","price":17.13,"unit":"ชิ้น","beg":50.0,"recv":25.0,"used":75.0,"end":0.0,"total":0.0},{"code":"295346","name":"กล่องจตุรัส MAK10 200 ชิ้น*1","price":6.35,"unit":"ชิ้น","beg":200.0,"recv":0.0,"used":100.0,"end":100.0,"total":635.0},{"code":"979061","name":"สายคาดปังไส้กรอกซอสซัมยัง","price":0.76,"unit":"ชิ้น","beg":800.0,"recv":0.0,"used":0.0,"end":800.0,"total":608.0}];
+const DEF_RM=[{"code":"923745","name":"ARO เนื้อปูเทียม 1กกx10","price":111.0,"unit":"กก.","beg":50.0,"recv":60.0,"used":90.0,"end":20.0,"total":2220.0},{"code":"974289","name":"เนื้อมะพร้าวแช่แข็งแบบเส้น1กก.x1","price":131.9,"unit":"กก.","beg":50.0,"recv":20.0,"used":30.0,"end":40.0,"total":5276.0},{"code":"913732","name":"ARO ไข่ไก่เบอร์2 ไม่มีฝา30ฟอง X5","price":3.86,"unit":"ฟอง","beg":1200.0,"recv":1500.0,"used":2250.0,"end":450.0,"total":1737.0},{"code":"913734","name":"ARO ไข่ไก่เบอร์3 ไม่มีฝา30ฟอง X6","price":3.89,"unit":"ฟอง","beg":0.0,"recv":6000.0,"used":6000.0,"end":0.0,"total":0.0},{"code":"213325","name":"ARO ไข่ปลาปรุงรสสีส้มแช่แข็ง500ก.","price":161.71,"unit":"กล่อง","beg":2.0,"recv":2.0,"used":3.0,"end":1.0,"total":161.71},{"code":"184351","name":"ARO ลูกเกดดำ 1000 กรัม*1","price":115.0,"unit":"ถุง","beg":6.0,"recv":0.0,"used":5.0,"end":1.0,"total":115.0},{"code":"102042","name":"ARO มะม่วงหิมพานต์ซีก 2KG.*1","price":222.62,"unit":"กก.","beg":2.0,"recv":22.0,"used":24.0,"end":0.0,"total":0.0},{"code":"865772","name":"AROน้ำตาลทรายแดง5กกx1","price":31.58,"unit":"กก.","beg":2.4,"recv":0.0,"used":1.0999999999999999,"end":1.3,"total":41.054},{"code":"204345","name":"BF ผงฟู สูตรดับเบิลแอ็คติง 1 กก.","price":102.07,"unit":"กก.","beg":10.0,"recv":12.0,"used":16.0,"end":6.0,"total":612.42},{"code":"182862","name":"ผงฟูตราเบสท์โอเดอร์1000กรัม*1","price":63.25,"unit":"ถุง","beg":2.0,"recv":0.0,"used":2.0,"end":0.0,"total":0.0},{"code":"183472","name":"BF ฟิลลิ่งคัสตาร์ดใบเตย 900ก.","price":39.19,"unit":"ถุง","beg":8.0,"recv":9.0,"used":10.0,"end":7.0,"total":274.33},{"code":"154810","name":"CITRI-FI200 FG 1*20 KG.","price":515.0,"unit":"กก.","beg":17.8,"recv":0.0,"used":5.9,"end":11.9,"total":6128.5},{"code":"154813","name":"KRAFTKORN MIX 1*10KG.","price":168.0,"unit":"กก.","beg":14.5,"recv":10.0,"used":16.9,"end":7.6,"total":1276.8},{"code":"271038","name":"RM_ถั่วกรอบแก้วแช่แข็ง1กก.*6ถุง*1","price":200.0,"unit":"ถุง","beg":0.0,"recv":12.0,"used":6.0,"end":6.0,"total":1200.0},{"code":"668317","name":"เกลือเสริมไอโอดีน เอโร่5กก.X1ถุง","price":6.0,"unit":"กก.","beg":65.0,"recv":0.0,"used":45.0,"end":20.0,"total":120.0},{"code":"971186","name":"เชดด้าชีสชนิดเส้นสูตรเอ็ม1กกx6ถุง","price":350.0,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"933179","name":"แดรีโกลด์พาร์มีซานชีสชนิดผง500ก*1","price":309.58,"unit":"ถุง","beg":6.0,"recv":0.0,"used":1.0,"end":5.0,"total":1547.8999999999999},{"code":"230760","name":"เชื้อเข้มข้นกลิ่นชอคโกแลต1กก.","price":350.0,"unit":"แกลลอน","beg":1.0,"recv":0.0,"used":1.0,"end":0.0,"total":0.0},{"code":"200550","name":"เอโร่ น้ำดื่ม 6 ลิตร*1แกลลอน","price":23.32,"unit":"แกลลอน","beg":0.0,"recv":20.0,"used":20.0,"end":0.0,"total":0.0},{"code":"925514","name":"เนยเทียม ตราแซมซั่นโกลด์ 15 กกx1","price":59.0,"unit":"กก.","beg":0.0,"recv":15.0,"used":15.0,"end":0.0,"total":0.0},{"code":"198696","name":"เนยขาว ตรา แกรนด์ 15 กก.X1","price":69.4,"unit":"กก.","beg":30.0,"recv":135.0,"used":135.0,"end":30.0,"total":2082.0},{"code":"841172","name":"เนยขาวทอดโดนัท15 กก.(KV)ยกลัง","price":64.0,"unit":"กก.","beg":30.0,"recv":30.0,"used":30.0,"end":30.0,"total":1920.0},{"code":"198311","name":"เบคซอฟท์เบรดพรีมิกซ์10กก*1","price":95.0,"unit":"กก.","beg":20.0,"recv":40.0,"used":30.0,"end":30.0,"total":2850.0},{"code":"125789","name":"เบคอนคลาสสิค1กก.*4","price":271.0,"unit":"กก.","beg":16.0,"recv":16.0,"used":28.0,"end":4.0,"total":1084.0},{"code":"316825","name":"เพรสซีเด้นท์ครีมชีส 1.88 กก. X 1","price":212.77,"unit":"กก.","beg":30.0,"recv":45.12,"used":55.120000000000005,"end":20.0,"total":4255.400000000001},{"code":"228875","name":"เมล็ดทานตะวัน กะเทาะเปลือก500กX1","price":86.75,"unit":"ถุง","beg":0.0,"recv":1.0,"used":1.0,"end":0.0,"total":0.0},{"code":"929798","name":"เอโร่ แซนวิชสเปรด1000ก. X1","price":55.0,"unit":"ถุง","beg":2.0,"recv":12.0,"used":14.0,"end":0.0,"total":0.0},{"code":"241755","name":"เอโร่ ซอสมะเขือเทศ 10กรัมx100ซอง","price":0.42,"unit":"ซอง","beg":1000.0,"recv":1600.0,"used":2300.0,"end":300.0,"total":126.0},{"code":"714082","name":"RM_สกิปปีพีนัทบัตเตอร์ 1กก.*6ชน*1","price":1431.03,"unit":"ถุง","beg":0.0,"recv":5.0,"used":3.0,"end":2.0,"total":2862.06},{"code":"650348","name":"RM_เชดด้าซีสชนิดเส้นสีส้ม 1กก.*6","price":200.0,"unit":"กก.","beg":8.0,"recv":6.0,"used":4.0,"end":10.0,"total":2000.0},{"code":"125186","name":"เอโร่ผักรวมแช่แข็ง 1กก","price":25.11,"unit":"กก.","beg":10.0,"recv":10.0,"used":5.0,"end":15.0,"total":376.65},{"code":"815050","name":"เอ็มเบคเฮ้าส์ทาร์ตไข่เหลว FZ 850X1","price":107.0,"unit":"ถุง","beg":72.0,"recv":84.0,"used":136.0,"end":20.0,"total":2140.0},{"code":"836096","name":"เอส500 อัลตร้า1กกX 1 ถุง","price":126.0,"unit":"ถุง","beg":10.0,"recv":30.0,"used":20.0,"end":20.0,"total":2520.0},{"code":"155218","name":"เอสพีโกลด์ 20กก.*1","price":108.0,"unit":"กก.","beg":15.0,"recv":0.0,"used":8.1,"end":6.9,"total":745.2},{"code":"833557","name":"แป้งเค้กCJ22.5กก.X1กระสอบ","price":32.23,"unit":"กก.","beg":450.0,"recv":292.5,"used":652.5,"end":90.0,"total":2900.7},{"code":"317649","name":"RM_คุกกี้ช็อกโกแลตชิพ45ก.*80ช*1","price":880.0,"unit":"ลัง","beg":0.0,"recv":10.0,"used":7.0,"end":3.0,"total":2640.0},{"code":"227848","name":"แป้งไดบาเก็ต10%  25กกX1","price":234.4,"unit":"กก.","beg":0.0,"recv":25.0,"used":8.0,"end":17.0,"total":3984.8},{"code":"833556","name":"แป้งขนมปัง CJ22.5กก.X1กระสอบ","price":27.15,"unit":"กก.","beg":337.5,"recv":2475.0,"used":2250.0,"end":562.5,"total":15271.875},{"code":"204492","name":"แป้งมอยส์ชอคโกแลตมิกซ์ 20กก*1ถุง","price":124.0,"unit":"กก.","beg":100.0,"recv":320.0,"used":340.0,"end":80.0,"total":9920.0},{"code":"230809","name":"แป้งวีทบรานแซนด์วิช1*10กก.","price":75.0,"unit":"กก.","beg":30.0,"recv":40.0,"used":60.0,"end":10.0,"total":750.0},{"code":"205225","name":"แป้งสาลีโกลด์เด้นมิกซ์ 22.5 กก*1","price":33.27,"unit":"กก.","beg":45.0,"recv":45.0,"used":90.0,"end":0.0,"total":0.0},{"code":"830864","name":"แมกกาแรต ผงโซดา 1 กก.","price":86.93,"unit":"กก.","beg":5.0,"recv":0.0,"used":5.0,"end":0.0,"total":0.0},{"code":"148167","name":"ฉัวฮะเส็ง น้ำพริกเผา2700ก*1","price":260.61,"unit":"กระปุก","beg":1.0,"recv":2.0,"used":2.0,"end":1.0,"total":260.61},{"code":"125892","name":"แฮมหมูคลาสสิค1กก.*4","price":182.0,"unit":"กก.","beg":16.0,"recv":52.0,"used":60.0,"end":8.0,"total":1456.0},{"code":"860310","name":"โคฟเวอร์ลักซ์ ดาร์ค 1 กก X 10","price":166.0,"unit":"กก.","beg":40.0,"recv":90.0,"used":80.0,"end":50.0,"total":8300.0},{"code":"104884","name":"โบนัสน้ำมันปาล์มถุงเติม 1 ลิตร*12","price":39.39,"unit":"ถุง","beg":60.0,"recv":0.0,"used":60.0,"end":0.0,"total":0.0},{"code":"982069","name":"โอคุนท์ตรูปดอกไม้30กx20ชx1พค","price":140.0,"unit":"แพ็ค","beg":40.0,"recv":30.0,"used":40.0,"end":30.0,"total":4200.0},{"code":"602234","name":"ไชน์โรดซีสฟิลลิ่ง1กก.x12กล่องx1","price":189.76,"unit":"กก.","beg":30.0,"recv":36.0,"used":54.0,"end":12.0,"total":2277.12},{"code":"123721","name":"เดลิกาเซีย_ไส้เบอร์เกอร์ไก่ 800ก.","price":124.33,"unit":"ถุง","beg":5.0,"recv":16.0,"used":9.0,"end":12.0,"total":1491.96},{"code":"123718","name":"เดลิกาเซีย_ไส้เบอร์เกอร์หมู 800ก.","price":132.76,"unit":"ถุง","beg":20.0,"recv":16.0,"used":24.0,"end":12.0,"total":1593.12},{"code":"120131","name":"ไส้เผือก2กก.*5","price":118.0,"unit":"กก.","beg":40.0,"recv":30.0,"used":40.0,"end":30.0,"total":3540.0},{"code":"125844","name":"ไส้กรอกเวียนนาAคลาสสิค(ไก่ผสมหมู)","price":440.0,"unit":"แพ็ค","beg":28.0,"recv":20.0,"used":32.0,"end":16.0,"total":7040.0},{"code":"891040","name":"ไส้กรอกไก่เวียนนา1000ก(50ชิ้น)","price":95.0,"unit":"แพ็ค","beg":28.0,"recv":23.0,"used":46.0,"end":5.0,"total":475.0},{"code":"120137","name":"ไส้ถั่วแดง2กก.*5","price":76.0,"unit":"กก.","beg":40.0,"recv":30.0,"used":50.0,"end":20.0,"total":1520.0},{"code":"923480","name":"ไส้นมรสวนิลา x 10","price":140.0,"unit":"กก.","beg":30.0,"recv":10.0,"used":30.0,"end":10.0,"total":1400.0},{"code":"120136","name":"ไส้สังขยา2กก.*5","price":77.0,"unit":"กก.","beg":40.0,"recv":20.0,"used":40.0,"end":20.0,"total":1540.0},{"code":"791442","name":"ไส้เนื้อเค้กกลิ่นวนิลลา1200ก.x6","price":190.0,"unit":"แพ็ค","beg":6.0,"recv":18.0,"used":18.0,"end":6.0,"total":1140.0},{"code":"752564","name":"ไส้ไข่เค็มลาวากวน 1กก. X 1","price":177.0,"unit":"กก.","beg":30.0,"recv":40.0,"used":60.0,"end":10.0,"total":1770.0},{"code":"665998","name":"RM_ไส้เห็ดแฮมรมควัน1กก.*5ถุง*1","price":365.0,"unit":"กก.","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"699034","name":"RM_วิปปิ้งครีม 950 มล.*6ชิ้น*1","price":210.0,"unit":"ขวด","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"820892","name":"กล้วยหอมแช่แข็ง5กกX2ถุง","price":33.0,"unit":"กก.","beg":150.0,"recv":410.0,"used":510.0,"end":50.0,"total":1650.0},{"code":"120171","name":"กล้วยหอม A หวีละ","price":57.72,"unit":"หวี","beg":0.0,"recv":20.0,"used":20.0,"end":0.0,"total":0.0},{"code":"229666","name":"ข้าวโอ๊ต เอโร่ 1000ก.X1","price":50.0,"unit":"ถุง","beg":0.0,"recv":3.0,"used":2.0,"end":1.0,"total":50.0},{"code":"805239","name":"คัลเลอร์เบอเกอร์สไลด์โพรเซสชีสX1","price":240.0,"unit":"ถุง","beg":10.0,"recv":27.0,"used":37.0,"end":0.0,"total":0.0},{"code":"113219","name":"คิวพี น้ำสลัดงาคั่วญี่ปุ่น 1 ล.","price":197.792,"unit":"ขวด","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"185907","name":"งาขาว ตราARO  500กรัมX6","price":54.66,"unit":"ถุง","beg":20.0,"recv":36.0,"used":40.0,"end":16.0,"total":874.56},{"code":"926716","name":"โบนัส น้ำมันพืช 1ล.*12(ยกลัง)","price":40.89,"unit":"ถุง","beg":60.0,"recv":300.0,"used":300.0,"end":60.0,"total":2453.4},{"code":"185923","name":"งาดำ ตราARO 500กX6","price":62.33,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"927461","name":"ชาไทยฟิลลิ่ง 1 กก.*10","price":111.65,"unit":"กก.","beg":30.0,"recv":0.0,"used":30.0,"end":0.0,"total":0.0},{"code":"924802","name":"ซอสมะเขือเทศเอโร่ 1กก.x12","price":21.7,"unit":"กก.","beg":60.0,"recv":0.0,"used":35.0,"end":25.0,"total":542.5},{"code":"932063","name":"ซัมยังบูลดักฮอตซอสออริจินอล2กก.x1","price":373.08,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"923479","name":"ถั่วแดงกวนบดหยาบสำหรับโอฮากิ 1x10","price":70.0,"unit":"ถุง","beg":5.0,"recv":0.0,"used":5.0,"end":0.0,"total":0.0},{"code":"183153","name":"ทิวลิปดาร์คชอคโกแลตชิพกลาง550กX2","price":115.3,"unit":"ถุง","beg":10.0,"recv":20.0,"used":14.0,"end":16.0,"total":1844.8},{"code":"772102","name":"RM_ไส้กรอกสไตล์ญี่ปุ่น 400 ก.*1","price":105.45,"unit":"ถุง","beg":20.0,"recv":70.0,"used":105.45,"end":10.0,"total":1054.5},{"code":"118069","name":"นมข้นจืดเหยี่ยว 1000มล.X1","price":50.64,"unit":"กล่อง","beg":2.0,"recv":10.0,"used":11.0,"end":1.0,"total":50.64},{"code":"22880","name":"คาร์เนชัน ข้นหวาน 2000ก.*1ถุง","price":106.21,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"852624","name":"น้ำตาลทรายขาวบริสุทธิ์KBS 25กก.X1","price":24.1,"unit":"กก.","beg":375.0,"recv":750.0,"used":875.0,"end":250.0,"total":6025.0},{"code":"864201","name":"น้ำส้มสายชูกลั่น5% เอโร่4500มล.X1","price":51.89,"unit":"แกลลอน","beg":5.0,"recv":2.0,"used":4.0,"end":3.0,"total":155.67000000000002},{"code":"226346","name":"บรักกิ้มานยีสต์น้ำตาล10กก","price":152.5,"unit":"กก.","beg":15.0,"recv":30.0,"used":40.5,"end":4.5,"total":686.25},{"code":"697228","name":"บุชเชอร์ รอยเชอร์เวิร์สท 1000ก.x1","price":160.0,"unit":"แพ็ค","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"106732","name":"พลาสเลย์ตรามือ 50กรัมX1","price":60.84,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"846014","name":"เบรคฟาสต์ซอสเซจ5.5นิ้ว1KG*10","price":117.0,"unit":"ถุง","beg":0.0,"recv":50.0,"used":0.0,"end":15.0,"total":1755.0},{"code":"109830","name":"พิซซ่าซอส คนอร์ 1000ก.*1ถุง","price":74.8,"unit":"ถุง","beg":3.0,"recv":9.0,"used":12.0,"end":0.0,"total":0.0},{"code":"818483","name":"ฟอนเทียร่านมผงเต็มไขมัน 25กก","price":177.2,"unit":"กก.","beg":50.0,"recv":75.0,"used":75.0,"end":50.0,"total":8860.0},{"code":"858626","name":"มอสซาเรล่าชีสเส้น 1 กกX 6","price":253.25,"unit":"กก.","beg":30.0,"recv":36.0,"used":66.0,"end":0.0,"total":0.0},{"code":"345826","name":"มะเขือเทศท้อ ถุงใหญ่ กก.ละ","price":41.31,"unit":"กก.","beg":0.0,"recv":26.0,"used":26.0,"end":0.0,"total":0.0},{"code":"194248","name":"ผัดสลัดเรดโอ๊ค(ไฮโดรฯ)แพค500ก.","price":55.0,"unit":"แพ็ค","beg":0.0,"recv":15.0,"used":15.0,"end":0.0,"total":0.0},{"code":"230753","name":"ยูโรเปี้ยนมัฟฟิน มิกส์ 15กกX1","price":80.0,"unit":"กก.","beg":23.0,"recv":0.0,"used":18.0,"end":5.0,"total":400.0},{"code":"915055","name":"ลาฟรุ้ตต้าบลูเบอร์รี่ 6กกx1","price":231.67,"unit":"กก.","beg":6.0,"recv":6.0,"used":12.0,"end":0.0,"total":0.0},{"code":"202995","name":"ลิน น้ำตาลไอซิ่ง900กรัม*1","price":34.63,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"860309","name":"โคฟเวอร์สตอร์เบอรี่โค้กติ้ง1กก*10","price":144.5,"unit":"ถุง","beg":0.0,"recv":10.0,"used":1.0,"end":9.0,"total":1300.5},{"code":"850108","name":"วนิลาเอแคลร์ฟิลลิ่ง 1 กก X 1 ถุง","price":85.0,"unit":"ถุง","beg":50.0,"recv":50.0,"used":100.0,"end":0.0,"total":0.0},{"code":"121586","name":"สวีทเบเกอรีมายองเนสเซพแพ็ค1000กX1","price":38.11,"unit":"ถุง","beg":30.0,"recv":96.0,"used":113.0,"end":13.0,"total":495.43},{"code":"923862","name":"สารกันเชื้อราเบสท์โอเดอร์500ก.*1","price":72.83,"unit":"ถุง","beg":11.0,"recv":0.0,"used":3.0,"end":8.0,"total":582.64},{"code":"923858","name":"สีผสมอาหารเบสท์โอเดอแดงสตรอ 450มล","price":89.58,"unit":"ขวด","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"919754","name":"หมูหยองเบเกอรี่(หมูไก่) 1กก.x5","price":120.0,"unit":"กก.","beg":10.0,"recv":40.0,"used":47.0,"end":3.0,"total":360.0},{"code":"957820","name":"หมูหยองหมูผสมไก่ตราเจ้าสัส 1000ก.","price":401.65,"unit":"ถุง","beg":5.0,"recv":10.0,"used":14.0,"end":1.0,"total":401.65},{"code":"823099","name":"อลาวรี่ซอล์ทเต็ดบัตเตอร์เบลนด์5กก","price":157.85,"unit":"กก.","beg":75.0,"recv":70.0,"used":130.0,"end":15.0,"total":2367.75},{"code":"741756","name":"อัลมอนด์สไลซ์ 11.34 กกX1","price":282.19,"unit":"กก.","beg":30.0,"recv":34.019999999999996,"used":59.019999999999996,"end":5.0,"total":1410.95},{"code":"833558","name":"แป้งอเนกประสงค์CJ22.5กก.*1กระสอบ","price":25.83,"unit":"กก.","beg":25.0,"recv":45.0,"used":52.0,"end":18.0,"total":464.93999999999994},{"code":"131402","name":"แป้งเค้กกิเลนแดง 1กก.*1","price":42.53,"unit":"กก.","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"230806","name":"เชื้อกลิ่นเนยวานิลลา 1 กก.","price":650.0,"unit":"กก.","beg":1.0,"recv":2.0,"used":3.0,"end":0.0,"total":0.0},{"code":"224352","name":"เชื้อกลิ่นเนยวานิลลา 1 กก.","price":100.07,"unit":"กก.","beg":1.0,"recv":0.0,"used":1.0,"end":0.0,"total":0.0},{"code":"230810","name":"เชื้อกลิ่นกาแฟ 1 กก.","price":1100.0,"unit":"กก.","beg":0.0,"recv":1.0,"used":1.0,"end":0.0,"total":0.0},{"code":"163404","name":"บรักกี้มาน ยีสต์จืด (ฟ้า) 500ก.","price":105.0,"unit":"แพ็ค","beg":13.0,"recv":0.0,"used":2.0,"end":11.0,"total":1155.0},{"code":"833762","name":"นูเทลล่า เฮเซลนัทเปรต 3กก.*1","price":459.02,"unit":"กก.","beg":1.5,"recv":0.0,"used":0.5,"end":1.0,"total":459.02},{"code":"825296","name":"แฟนซีคาร์ฟ แบะแซกลูโคสไซรัป1 กก.","price":33.0,"unit":"แพ็ค","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"998160","name":"RM_ฟิสตาชิโอครีม 1000ก.*1","price":638.0,"unit":"แพ็ค","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"922115","name":"เชดด้าชีส81สไลช์Naked1กก*1แพ๊ค","price":324.8,"unit":"แพ็ค","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"918747","name":"ฮอกไกโดมิลค์ฟิลลิ่ง 1กก*10ถุง","price":101.3,"unit":"ถุง","beg":40.0,"recv":20.0,"used":51.0,"end":9.0,"total":911.6999999999999},{"code":"315153","name":"RM_น้ำทาร์ตไข่ชาไทย850ก*12ถ*1","price":173.0,"unit":"ถุง","beg":3.0,"recv":36.0,"used":33.0,"end":6.0,"total":1038.0},{"code":"544609","name":"อินสแตนท์ซักเซส ยีสต์ 500ก.","price":90.0,"unit":"ถุง","beg":0.0,"recv":3.0,"used":3.0,"end":0.0,"total":0.0},{"code":"905802","name":"อลาวรี่มิกซ์โฟรซีส 1 กก*6","price":197.54,"unit":"ถุง","beg":6.0,"recv":0.0,"used":6.0,"end":0.0,"total":0.0},{"code":"925513","name":"ช็อกโกแลตเฮเซลนัทฟิลลิ่ง1กก*10*1","price":192.41,"unit":"ถุง","beg":18.0,"recv":10.0,"used":28.0,"end":0.0,"total":0.0},{"code":"106901","name":"RM_อิมพีเรียลเรดดี้เจลนิวทรอล1กก.","price":90.2,"unit":"กก.","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"366684","name":"RM_เฮอร์ซีส์เซมิสวีท285ก*12พ","price":1966.44,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"837643","name":"เอโร่ แป้งข้าวโพด 1 กก.*1","price":25.44,"unit":"ถุง","beg":0.0,"recv":2.0,"used":1.0,"end":1.0,"total":25.44},{"code":"101544","name":"ARO แฮมหมู 1000 ก.","price":209.32,"unit":"ถุง","beg":0.0,"recv":5.0,"used":5.0,"end":0.0,"total":0.0},{"code":"183141","name":"คอมสต็อกสตรอเบอรี่พาย21ออนซ์*1","price":199.88,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"184923","name":"แม็คคอร์มิคกลิ่นวานิลา473ML*1","price":99.45,"unit":"ถุง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0}];
+const DEF_FZ=[{"code":"929670","name":"FZมินิครัวซองต์โฮลวีท 20กx200ชx1","price":760.0,"unit":"ลัง","beg":3.0,"recv":11.0,"used":6.0,"end":8.0,"total":6080.0},{"code":"930225","name":"FZมินิพายแยมสับปะรด 25กx240ชx1","price":900.0,"unit":"ลัง","beg":3.0,"recv":2.0,"used":4.0,"end":1.0,"total":900.0},{"code":"930224","name":"FZมินิพายไส้กรอกไก่30กx120ชx1","price":624.0,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"930223","name":"FZมินิพายสตรอเบอรี่ 25ก.X240ชx1","price":900.0,"unit":"ลัง","beg":2.0,"recv":2.0,"used":3.0,"end":1.0,"total":900.0},{"code":"837805","name":"INNOแผ่นแป้งPZหวานแช่แข็ง100กX40ช","price":415.6,"unit":"ลัง","beg":7.0,"recv":2.0,"used":4.0,"end":5.0,"total":2078.0},{"code":"128947","name":"RM_โดขนมปังหวานแช่แข็ง 30กx225ชนx1","price":562.5,"unit":"ลัง","beg":60.0,"recv":107.0,"used":147.0,"end":20.0,"total":11250.0},{"code":"973469","name":"RM_โดขนมปังหวานแช่แข็ง 60กx100ชนx1","price":510.0,"unit":"ลัง","beg":10.0,"recv":30.0,"used":35.0,"end":5.0,"total":2550.0},{"code":"653692","name":"RM_บาสก์ชีสเค้ก 495ก.x6ชิ้นx1","price":1200.0,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"141430","name":"เค้กแบล็คฟอเรส20กรัม*96ชิ้น","price":458.0,"unit":"ลัง","beg":1.0,"recv":1.0,"used":1.0,"end":1.0,"total":458.0},{"code":"893092","name":"เค้กโรลฟิลลิ่งรวมFZ 35กx42ชิ้น","price":233.94,"unit":"ลัง","beg":1.0,"recv":4.0,"used":4.0,"end":1.0,"total":233.94},{"code":"847816","name":"เค้กโรลรวมใบเตยเผือกกาแฟ30กx42ชน","price":227.64,"unit":"ลัง","beg":1.0,"recv":4.0,"used":4.0,"end":1.0,"total":227.64},{"code":"823075","name":"เค้กโรลรวมรส 30กรัมx42","price":227.64,"unit":"ลัง","beg":2.0,"recv":4.0,"used":5.0,"end":1.0,"total":227.64},{"code":"141436","name":"เค้กกาแฟครีม20กรัม*96ชิ้น","price":382.0,"unit":"ลัง","beg":1.0,"recv":2.0,"used":2.0,"end":1.0,"total":382.0},{"code":"141428","name":"เค้กชอคโกแลตกานาช20กรัม*96ชิ้น","price":458.0,"unit":"ลัง","beg":1.0,"recv":1.0,"used":1.0,"end":1.0,"total":458.0},{"code":"867450","name":"เค้กถ้วยหน้าฟิลลิ่งส้ม25ก*20ชิ้น","price":100.6,"unit":"ลัง","beg":3.0,"recv":3.0,"used":5.0,"end":1.0,"total":100.6},{"code":"162408","name":"เดนิชแผ่น10'X20\"(20แผ่น)","price":1380.0,"unit":"ลัง","beg":2.0,"recv":7.0,"used":8.0,"end":1.0,"total":1380.0},{"code":"163372","name":"เดนิชชอคโกแลต(มือเสือ)43ก.*100","price":520.0,"unit":"ลัง","beg":2.0,"recv":3.0,"used":3.0,"end":2.0,"total":1040.0},{"code":"163376","name":"เดนิชลูกเกด45ก.*100","price":520.0,"unit":"ลัง","beg":2.0,"recv":3.0,"used":3.0,"end":2.0,"total":1040.0},{"code":"163374","name":"เดนิชสับปะรด(มือเสือ)43กX100ช","price":520.0,"unit":"ลัง","beg":2.0,"recv":3.0,"used":3.0,"end":2.0,"total":1040.0},{"code":"163379","name":"เดนิชอัลมอนด์ดีไลท์45ก.*100","price":520.0,"unit":"ลัง","beg":4.0,"recv":6.0,"used":7.0,"end":3.0,"total":1560.0},{"code":"636860","name":"เอเวิร์ธ เครปคาราเมล 450ก.x12แพ็คx1","price":211.12,"unit":"แพ็ค","beg":5.0,"recv":1.0,"used":0.0,"end":6.0,"total":1266.72},{"code":"373368","name":"เอเวิร์ธ เครปวนิลา 450ก.x12แพ็คx1","price":220.89,"unit":"แพ็ค","beg":5.0,"recv":12.0,"used":11.0,"end":6.0,"total":1325.34},{"code":"603090","name":"เอเวิร์ธ สวีวโรลกาแฟ75ก.x48ชนx2พx1","price":1546.55,"unit":"ลัง","beg":1.0,"recv":4.0,"used":3.0,"end":2.0,"total":3093.1},{"code":"152960","name":"แป้งพิชช่า ALEREDO 7 นิ้ว*12ชิ้น","price":140.15,"unit":"แพ็ค","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"911979","name":"โดจ์เดนิชไก่หยองก้นหอย45*100","price":505.0,"unit":"ลัง","beg":1.0,"recv":2.0,"used":2.0,"end":1.0,"total":505.0},{"code":"817221","name":"โดนัทเกลียวแช่แข็ง40กX90","price":450.0,"unit":"ลัง","beg":5.0,"recv":27.0,"used":27.0,"end":5.0,"total":2250.0},{"code":"942238","name":"RM_ขนมปังบริยิชแช่แข็ง135ก.*24/ช*1","price":672.0,"unit":"ลัง","beg":5.0,"recv":8.0,"used":8.0,"end":5.0,"total":3360.0},{"code":"817220","name":"โดนัทวงแหวนแช่แข็ง40กX80","price":400.0,"unit":"ลัง","beg":5.0,"recv":27.0,"used":27.0,"end":5.0,"total":2000.0},{"code":"338432","name":"โดว์ขนมปังใบเตบมะพร้าว 80กx80ชนx1","price":760.0,"unit":"ลัง","beg":5.0,"recv":20.0,"used":20.0,"end":5.0,"total":3800.0},{"code":"688547","name":"โดว์ชิโอะปังแช่แข็ง65ก.x72ชิ้นx1","price":1044.0,"unit":"ลัง","beg":5.0,"recv":30.0,"used":20.0,"end":15.0,"total":15660.0},{"code":"133352","name":"ขนมเปี๊ยะไส้ถั่ว45ก.*120ชิ้น","price":480.0,"unit":"ลัง","beg":1.0,"recv":6.0,"used":5.0,"end":2.0,"total":960.0},{"code":"143737","name":"ขนมเปี๊ยะไส้ถั่วเค็ม45ก.*120ชิ้น","price":480.0,"unit":"ลัง","beg":1.0,"recv":6.0,"used":5.0,"end":2.0,"total":960.0},{"code":"161247","name":"ขนมเปี๊ยะทุเรียน 35ก.X120ชิ้น","price":510.0,"unit":"ลัง","beg":1.0,"recv":5.0,"used":4.0,"end":2.0,"total":1020.0},{"code":"165463","name":"ครัวซองต์เนยสด50 ก.X180ชิ้น","price":1700.0,"unit":"ลัง","beg":5.0,"recv":11.0,"used":11.0,"end":5.0,"total":8500.0},{"code":"919192","name":"ครัวซองต์ช็อกโกแลต 40กx150ชิ้น","price":1740.0,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"163385","name":"ชอคโกแลตชิพสติ๊ก45ก.*100","price":520.0,"unit":"ลัง","beg":2.0,"recv":8.0,"used":8.0,"end":2.0,"total":1040.0},{"code":"111418","name":"พายกระหรี่ไก่90กรัม*50ชิ้น","price":575.0,"unit":"ลัง","beg":2.0,"recv":4.0,"used":5.0,"end":1.0,"total":575.0},{"code":"141305","name":"พายทูน่า85ก.*50 ชิ้น","price":589.0,"unit":"ลัง","beg":2.0,"recv":5.0,"used":6.0,"end":1.0,"total":589.0},{"code":"111419","name":"พายสัปปะรด85 กรัม*50ชิ้น","price":575.0,"unit":"ลัง","beg":0.0,"recv":38.0,"used":37.0,"end":1.0,"total":575.0},{"code":"855223","name":"มินิเค้กแฟนซีแยมการ์ตูน30กX48ชน.","price":297.6,"unit":"ลัง","beg":1.0,"recv":1.0,"used":1.0,"end":1.0,"total":297.6},{"code":"855219","name":"มินิเค้กแฟนซีช็อกกานาช35กX48ชน.","price":333.71,"unit":"ลัง","beg":1.0,"recv":2.0,"used":2.0,"end":1.0,"total":333.71},{"code":"855221","name":"มินิเค้กคอฟฟี่คาราเมลอัลมอน30กX48","price":327.36,"unit":"ลัง","beg":1.0,"recv":2.0,"used":2.0,"end":1.0,"total":327.36},{"code":"925510","name":"มินิเค้กซ็อกโกแลต 15ก x 45ช x1","price":229.5,"unit":"ลัง","beg":2.0,"recv":2.0,"used":4.0,"end":0.0,"total":0.0},{"code":"925511","name":"มินิเค้กรสวานิลา 15ก x 45ช x1","price":229.5,"unit":"ลัง","beg":2.0,"recv":2.0,"used":2.0,"end":2.0,"total":459.0},{"code":"117886","name":"มินิครัวซองต์20ก.X360ชิ้น","price":1260.0,"unit":"ลัง","beg":0.0,"recv":60.0,"used":35.0,"end":25.0,"total":31500.0},{"code":"232183","name":"มินิโดนัทเคลือบ15ก*35ชิ้น","price":140.0,"unit":"ลัง","beg":0.0,"recv":3.0,"used":3.0,"end":0.0,"total":0.0},{"code":"102825","name":"RM_พายเปี๊ยะไส้หมูแดง55ก.*60ช*1","price":914.45,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"115101","name":"เอเวิร์ธ สวีสโรลมิลค์75ก*48ช*2พ*1","price":1319.96,"unit":"ลัง","beg":0.0,"recv":8.0,"used":7.0,"end":1.0,"total":1319.96},{"code":"213966","name":"เอโร่เปลือกทาร์ตFZ18ชิ้น","price":46.07,"unit":"แพ็ค","beg":80.0,"recv":192.0,"used":224.0,"end":48.0,"total":2211.36},{"code":"302500","name":"ขนมเทียนห่อดอกหญ้าไส้เค็ม35*160ช","price":860.8,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"954943","name":"ขนมเทียนห่อดอกหญ้าไส้หวาน35*160ช","price":860.8,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"213587","name":"RM_ชิโอะปังสโมคแฮมชีส90ก*80ช*1","price":1831.2,"unit":"ลัง","beg":2.0,"recv":5.0,"used":7.0,"end":0.0,"total":0.0},{"code":"358619","name":"RM_ครัวซองต์ผสมลูกเกด90ก+60ช*1","price":1200.0,"unit":"ลัง","beg":0.0,"recv":8.0,"used":5.0,"end":3.0,"total":3600.0},{"code":"925512","name":"FZชิฟฟ่อนเค้กใบเตยฝอยทอง23ก*45ช*1","price":350.0,"unit":"ลัง","beg":0.5,"recv":2.0,"used":2.5,"end":0.0,"total":0.0},{"code":"925513","name":"ช็อกโกแลตเฮเซลนัทฟิลลิ่ง1กก*10*1","price":1924.1,"unit":"ลัง","beg":1.0,"recv":0.0,"used":1.0,"end":0.0,"total":0.0},{"code":"919600","name":"FZมินิเค้กรวมรส 25 กรัม *45 ขิ้น","price":315.0,"unit":"ลัง","beg":0.5,"recv":2.0,"used":2.5,"end":0.0,"total":0.0},{"code":"981403","name":"RM_ชิโอะไส้กรอกทรัฟเฟิล90ก*80ช*1","price":2127.2,"unit":"ลัง","beg":2.0,"recv":2.0,"used":4.0,"end":0.0,"total":0.0},{"code":"183165","name":"เฮอร์ชีส์ เซมิสวีทช็อกโกแลต 285ก.","price":163.87,"unit":"ลัง","beg":0.0,"recv":0.0,"used":0.0,"end":0.0,"total":0.0},{"code":"897013","name":"ขนมปังไส้ตรีมนมFZ45กรัม*80ชิ้น","price":880.0,"unit":"ลัง","beg":0.0,"recv":2.0,"used":2.0,"end":0.0,"total":0.0},{"code":"278504","name":"RM_เค้กไข่ลูกเกด 25 ก.*54 ชิ้น*1","price":297.0,"unit":"ลัง","beg":0.0,"recv":5.0,"used":5.0,"end":0.0,"total":0.0},{"code":"835371","name":"อินโนว่าครัวซองต์โฮลวีท48กX90ชิ้น","price":866.7,"unit":"ลัง","beg":2.0,"recv":9.0,"used":8.0,"end":3.0,"total":2600.1000000000004}];
+
+// ============================================================
+// CONSTANTS
+// ============================================================
+const MONTHS_TH = ['','มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const DEFAULT_TRADING = {sales:1250033,beg:599944.16,purch:969217.39,prod:1093.46,trans:0,labour:153600,shrink:-5119};
+
+// ============================================================
+// STATE
+// ============================================================
+let S = { user:null, store:null, month:5, year:2026,
+          pk:[], rm:[], fz:[], trading:{...DEFAULT_TRADING},
+          editType:null, editIdx:-1, charts:{} };
+
+let itemsDB = {};   // loaded from data/items.json
+let itemsLoaded = false;
+let fbWatchers = [];
+let vlTimer = null;
+
+// ============================================================
+// FIREBASE HELPERS (wait for module to load)
+// ============================================================
+function fbReady(cb){
+  if(window._fbReady) cb();
+  else window.addEventListener('fbready', cb, {once:true});
+}
+
+function fbPath(sub){ return `stores/${S.store.id}/${S.year}_${String(S.month).padStart(2,'0')}/${sub}`; }
+
+function syncSave(type, data){
+  setSyncStatus('saving');
+  fbReady(()=>{
+    window._fbSet(fbPath(type), data)
+      .then(()=>{ setSyncStatus('ok'); showToast('บันทึกสำเร็จ — Synced Firebase','grn'); })
+      .catch(e=>{ setSyncStatus('err'); showToast('Firebase Error: '+e.message,'red'); });
+  });
+}
+
+function loadFirebase(){
+  if(!S.store) return;
+  setSyncStatus('saving');
+  fbReady(()=>{
+    // Watch all 4 data nodes
+    const unsub1 = window._fbWatch(fbPath('pk'), v=>{ S.pk = v ? Object.values(v) : [...DEF_PK]; renderPK(); renderTrading(); renderStockSummary(); });
+    const unsub2 = window._fbWatch(fbPath('rm'), v=>{ S.rm = v ? Object.values(v) : [...DEF_RM]; renderRM(); renderTrading(); renderStockSummary(); });
+    const unsub3 = window._fbWatch(fbPath('fz'), v=>{ S.fz = v ? Object.values(v) : [...DEF_FZ]; renderFZ(); renderTrading(); renderStockSummary(); });
+    const unsub4 = window._fbWatch(fbPath('trading'), v=>{ S.trading = v || {...DEFAULT_TRADING}; renderTrading(); });
+    fbWatchers = [unsub1,unsub2,unsub3,unsub4];
+    setSyncStatus('ok');
+  });
+}
+
+function unsubAll(){ fbWatchers.forEach(u=>{ if(typeof u==='function') u(); }); fbWatchers=[]; }
+
+function setSyncStatus(st){
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncTxt');
+  if(st==='ok'){ dot.className='sync-dot ok'; txt.textContent='Synced'; }
+  else if(st==='saving'){ dot.className='sync-dot saving'; txt.textContent='กำลังบันทึก...'; }
+  else { dot.className='sync-dot'; txt.textContent='ไม่ได้เชื่อมต่อ'; }
+}
+
+// ============================================================
+// LOAD ITEMS.JSON (VLookup database)
+// ============================================================
+function loadItemsDB(){
+  if(itemsLoaded) return;
+  fetch('data/items.json')
+    .then(r=>r.json())
+    .then(d=>{ itemsDB=d; itemsLoaded=true; })
+    .catch(()=>{ console.warn('items.json not found — VLookup limited'); });
+}
+
+// ============================================================
+// LOGIN / LOGOUT
+// ============================================================
+function doLogin(){
+  const usr = document.getElementById('lusr').value.trim().toLowerCase();
+  const pwd = document.getElementById('lpwd').value;
+  const errEl = document.getElementById('lerr');
+  const btn = document.getElementById('lbtn');
+  errEl.style.display='none';
+
+  if(!usr||!pwd){ errEl.textContent='กรุณากรอกข้อมูลให้ครบ'; errEl.style.display='block'; return; }
+
+  btn.innerHTML='<span class="spin"></span> กำลังตรวจสอบ...';
+  btn.disabled=true;
+
+  setTimeout(()=>{
+    btn.innerHTML='เข้าสู่ระบบ'; btn.disabled=false;
+
+    let storeObj=null;
+    // Admin: can see any store (use store001 as default view)
+    if(usr==='admin' && pwd==='cpaxtra@admin2024'){
+      storeObj = STORES_DB[0]; // admin sees store001 first
+      S.user='admin';
+    } else {
+      // Parse store001→storeXXX format
+      const m = usr.match(/^store(\d+)$/);
+      if(!m){ errEl.textContent='Username ไม่ถูกต้อง (รูปแบบ: store011)'; errEl.style.display='block'; return; }
+      const sid = parseInt(m[1]);
+      const expectedPwd = `bk${String(sid).padStart(3,'0')}@2024`;
+      if(pwd!==expectedPwd){ errEl.textContent='รหัสผ่านไม่ถูกต้อง'; errEl.style.display='block'; return; }
+      storeObj = STORES_DB.find(s=>s.id===sid);
+      if(!storeObj){ errEl.textContent='ไม่พบสาขา ID: '+sid; errEl.style.display='block'; return; }
+      S.user=usr;
+    }
+
+    S.store=storeObj;
+    S.month=5; S.year=2026;
+    document.getElementById('loginWrap').style.display='none';
+    document.getElementById('app').style.display='block';
+    document.getElementById('tbStore').innerHTML=`<strong>${S.store.name.replace('บมจ.ซีพี แอ็กซ์ตร้า ','').replace('สาขา','')}</strong>`;
+    document.getElementById('tbUser').innerHTML=S.user==='admin'?'👑 Admin':`👤 ${S.user}`;
+
+    // Load items DB (non-blocking)
+    loadItemsDB();
+    // Initialize data from Firebase
+    loadFirebase();
+    updateSubtitles();
+  }, 600);
+}
+
+function doLogout(){
+  unsubAll();
+  S = { user:null,store:null,month:5,year:2026,pk:[],rm:[],fz:[],trading:{...DEFAULT_TRADING},editType:null,editIdx:-1,charts:{} };
+  document.getElementById('loginWrap').style.display='flex';
+  document.getElementById('app').style.display='none';
+  document.getElementById('lusr').value='';
+  document.getElementById('lpwd').value='';
+}
+
+// ============================================================
+// MONTH / YEAR CHANGE
+// ============================================================
+function changeMonth(){
+  S.month=parseInt(document.getElementById('selMonth').value);
+  S.year=parseInt(document.getElementById('selYear').value);
+  document.getElementById('mbadge').textContent=`${MONTHS_TH[S.month]} ${S.year}`;
+  unsubAll();
+  loadFirebase();
+  updateSubtitles();
+}
+
+function updateSubtitles(){
+  const lbl=`${MONTHS_TH[S.month]} ${S.year}`;
+  const sname=S.store?S.store.name.replace('บมจ.ซีพี แอ็กซ์ตร้า ',''):'';
+  ['pkSub','rmSub','fzSub','tradingSub'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.textContent=`CP Axtra · ${sname} · ${lbl}`;
+  });
+  document.getElementById('mbadge').textContent=`${MONTHS_TH[S.month]} ${S.year}`;
+}
+
+// ============================================================
+// FORMAT HELPERS
+// ============================================================
+function fmt(n,d=2){ if(n===null||n===undefined) return '—'; return Number(n).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:d}); }
+function pct(v,t){ if(!t) return '0.00%'; return ((v/t)*100).toFixed(2)+'%'; }
+function sum(arr,key='total'){ return arr.reduce((s,r)=>s+(Number(r[key])||0),0); }
+
+// ============================================================
+// RENDER TABLE (generic)
+// ============================================================
+function renderTable(tbodyId, data, type){
+  const tb = document.getElementById(tbodyId);
+  if(!tb) return;
+  tb.innerHTML = data.map((r,i)=>`<tr>
+    <td><span class="acode">${r.code||'—'}</span></td>
+    <td style="max-width:200px;word-break:break-word;font-size:12.5px">${r.name||'—'}</td>
+    <td style="font-size:12px;color:var(--g5)">${r.unit||''}</td>
+    <td class="dnum">${fmt(r.price,3)}</td>
+    <td class="dnum">${fmt(r.beg)}</td>
+    <td class="dnum">${fmt(r.recv)}</td>
+    <td class="dnum">${fmt(r.used)}</td>
+    <td class="dnum" style="font-weight:600">${fmt(r.end)}</td>
+    <td class="dnum" style="font-weight:500;color:${(r.total||0)>0?'var(--grn)':'var(--g5)'}">${fmt(r.total,2)}</td>
+    <td><div class="act">
+      <button class="ia ia-e" onclick="openItemModal('${type}',${i})">แก้ไข</button>
+      <button class="ia ia-d" onclick="delItem('${type}',${i})">ลบ</button>
+    </div></td>
+  </tr>`).join('');
+}
+
+function renderPK(){
+  renderTable('pkBody',S.pk,'pk');
+  const t=sum(S.pk);
+  document.getElementById('pkTotalF').textContent='฿'+fmt(t);
+  document.getElementById('pkTotalH').textContent='฿'+fmt(t);
+}
+function renderRM(){
+  renderTable('rmBody',S.rm,'rm');
+  const t=sum(S.rm);
+  document.getElementById('rmTotalF').textContent='฿'+fmt(t);
+  document.getElementById('rmTotalH').textContent='฿'+fmt(t);
+}
+function renderFZ(){
+  renderTable('fzBody',S.fz,'fz');
+  const t=sum(S.fz);
+  document.getElementById('fzTotalF').textContent='฿'+fmt(t);
+  document.getElementById('fzTotalH').textContent='฿'+fmt(t);
+}
+
+// ============================================================
+// TRADING CALCULATIONS (auto-link from PK/RM/FZ)
+// ============================================================
+function calcTrading(){
+  const pkT=sum(S.pk), rmT=sum(S.rm), fzT=sum(S.fz);
+  const endStock=pkT+rmT+fzT;
+  const t=S.trading;
+  const cogs=(t.beg||0)+(t.purch||0)-endStock;
+  const gp=(t.sales||0)-cogs;
+  const afterProd=gp+(t.prod||0);
+  const contP=afterProd-(t.trans||0);
+  const netP=contP-(t.labour||0);
+  return {
+    sales:t.sales||0, beg:t.beg||0, purch:t.purch||0,
+    pkEnd:pkT, rmEnd:rmT+fzT, fzEnd:fzT, rmOnly:rmT,
+    endStock, cogs, gp, afterProd, contP,
+    labour:t.labour||0, prod:t.prod||0, trans:t.trans||0,
+    netP, shrink:t.shrink||0
+  };
+}
+
+function renderTrading(){
+  const c=calcTrading();
+  const s=c.sales||1;
+
+  // KPIs
+  document.getElementById('kpiRow').innerHTML=`
+  <div class="kcard r"><div class="klbl">ยอดขาย (Sales)</div><div class="kval">฿${fmt(c.sales)}</div><div class="kunit">บาท</div><div class="kpct neu">100.00%</div></div>
+  <div class="kcard gr"><div class="klbl">ต้นทุนขาย (COGS)</div><div class="kval">฿${fmt(c.cogs)}</div><div class="kunit">บาท</div><div class="kpct neg">▲ ${pct(c.cogs,s)}</div></div>
+  <div class="kcard g"><div class="klbl">Gross Profit</div><div class="kval">฿${fmt(c.gp)}</div><div class="kunit">บาท</div><div class="kpct pos">▲ ${pct(c.gp,s)}</div></div>
+  <div class="kcard a"><div class="klbl">Labour Cost</div><div class="kval">฿${fmt(c.labour)}</div><div class="kunit">บาท</div><div class="kpct neg">${pct(c.labour,s)}</div></div>
+  <div class="kcard b"><div class="klbl">Net Profit</div><div class="kval">฿${fmt(c.netP)}</div><div class="kunit">บาท</div><div class="kpct ${c.netP>=0?'pos':'neg'}">${pct(c.netP,s)}</div></div>
+  <div class="kcard gr"><div class="klbl">Ending Stock</div><div class="kval">฿${fmt(c.endStock)}</div><div class="kunit">Auto จาก Sheet</div><div class="kpct neu">${pct(c.endStock,s)}</div></div>`;
+
+  // P&L Table
+  document.getElementById('plTbl').innerHTML=`
+  <tr class="sec"><td colspan="3">Revenue</td></tr>
+  <tr><td>1. ยอดขาย Grp.68,78</td><td class="num">฿${fmt(c.sales)}</td><td class="pct">100.00%</td></tr>
+  <tr class="sec"><td colspan="3">Cost of Sales</td></tr>
+  <tr><td>3. สต็อกต้นงวด (Beginning)</td><td class="num">฿${fmt(c.beg)}</td><td class="pct">${pct(c.beg,s)}</td></tr>
+  <tr><td>4. ซื้อ + โอน (Purchase/Transfer)</td><td class="num">฿${fmt(c.purch)}</td><td class="pct">${pct(c.purch,s)}</td></tr>
+  <tr class="sec"><td colspan="3">สต็อกปลายงวด ← อัพเดทอัตโนมัติจาก Sheet</td></tr>
+  <tr class="ind"><td>5.2 วัตถุดิบ RM+FZ <span class="tag tg" style="font-size:10px">🔄 Auto</span></td><td class="num">฿${fmt(c.rmEnd)}</td><td class="pct"></td></tr>
+  <tr class="ind"><td>5.3 Packaging <span class="tag tg" style="font-size:10px">🔄 Auto</span></td><td class="num">฿${fmt(c.pkEnd)}</td><td class="pct"></td></tr>
+  <tr class="ind" style="font-weight:600"><td>5.4 รวมสต็อกปลายงวด</td><td class="num">฿${fmt(c.endStock)}</td><td class="pct">${pct(c.endStock,s)}</td></tr>
+  <tr style="background:var(--g05)"><td style="font-weight:600">6. ต้นทุนขาย (COGS = 3+4−5.4)</td><td class="num" style="font-weight:600">฿${fmt(c.cogs)}</td><td class="pct">${pct(c.cogs,s)}</td></tr>
+  <tr class="sec"><td colspan="3">Profitability</td></tr>
+  <tr class="gl"><td>7. Gross Profit (1−6)</td><td class="num">฿${fmt(c.gp)}</td><td class="pct">${pct(c.gp,s)}</td></tr>
+  <tr><td>8. ค่าการผลิต (+โอน/−รับโอน)</td><td class="num">฿${fmt(c.prod)}</td><td class="pct"></td></tr>
+  <tr><td>9. กำไรหลังหักค่าการผลิต</td><td class="num">฿${fmt(c.afterProd)}</td><td class="pct">${pct(c.afterProd,s)}</td></tr>
+  <tr><td>10. Transportation Charge</td><td class="num">฿${fmt(c.trans)}</td><td class="pct">0.00%</td></tr>
+  <tr><td>11. Contribution Profit</td><td class="num">฿${fmt(c.contP)}</td><td class="pct">${pct(c.contP,s)}</td></tr>
+  <tr><td>12. ต้นทุนแรงงาน (Labour)</td><td class="num" style="color:var(--red)">(฿${fmt(c.labour)})</td><td class="pct">${pct(c.labour,s)}</td></tr>
+  <tr class="tot"><td>13. NET PROFIT</td><td class="num" style="color:#4ADE80">฿${fmt(c.netP)}</td><td class="pct" style="color:rgba(255,255,255,.5)">${pct(c.netP,s)}</td></tr>
+  <tr class="sec"><td colspan="3">Adjustments</td></tr>
+  <tr><td>14. Shrinkage (Code 0,1,5−6)</td><td class="num" style="color:var(--red)">(฿${fmt(Math.abs(c.shrink))})</td><td class="pct">${pct(c.shrink,s)}</td></tr>`;
+
+  // Progress Bars
+  const maxV=Math.max(c.rmEnd,c.pkEnd,1);
+  document.getElementById('progBars').innerHTML=`
+  <div class="prog-row"><span class="prog-lbl">วัตถุดิบ (RM+FZ)</span><div class="prog-track"><div class="prog-fill" style="width:${Math.min(c.rmEnd/maxV*100,100).toFixed(1)}%;background:var(--red)"></div></div><span class="prog-val">฿${fmt(c.rmEnd)}</span></div>
+  <div class="prog-row"><span class="prog-lbl">Packaging</span><div class="prog-track"><div class="prog-fill" style="width:${Math.min(c.pkEnd/maxV*100,100).toFixed(1)}%;background:var(--amb)"></div></div><span class="prog-val">฿${fmt(c.pkEnd)}</span></div>
+  <div style="border-top:1px solid var(--bdr);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:var(--g5)">รวมสต็อกปลายงวด</span><span style="font-family:var(--mono);font-weight:600;font-size:14px">฿${fmt(c.endStock)}</span></div>`;
+
+  renderCharts(c);
+}
+
+function renderCharts(c){
+  const s=c.sales||1;
+  // Cost Donut
+  if(S.charts.cost) S.charts.cost.destroy();
+  document.getElementById('costLeg').innerHTML=`<span class="li"><span class="ld" style="background:#D92B2B"></span>COGS ${pct(c.cogs,s)}</span><span class="li"><span class="ld" style="background:#D97706"></span>Labour ${pct(c.labour,s)}</span><span class="li"><span class="ld" style="background:#059669"></span>Net ${pct(c.netP,s)}</span>`;
+  S.charts.cost=new Chart(document.getElementById('costChart'),{
+    type:'doughnut',
+    data:{labels:['COGS','Labour','Net Profit'],datasets:[{data:[Math.max(c.cogs,0),c.labour,Math.max(c.netP,0)],backgroundColor:['#D92B2B','#D97706','#059669'],borderWidth:0,hoverOffset:5}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>` ${x.label}: ฿${x.raw.toLocaleString('th-TH')}`}}}}
+  });
+  // P&L Bar
+  if(S.charts.pl) S.charts.pl.destroy();
+  S.charts.pl=new Chart(document.getElementById('plChart'),{
+    type:'bar',
+    data:{labels:['Sales','COGS','Gross Profit','Labour','Net Profit'],datasets:[{data:[c.sales,c.cogs,c.gp,c.labour,Math.max(c.netP,0)],backgroundColor:['#1D4ED8','#D92B2B','#059669','#D97706','#059669'],borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>` ฿${x.raw.toLocaleString('th-TH')}`}}},scales:{y:{ticks:{callback:v=>'฿'+(v/1000).toFixed(0)+'K',font:{size:10}},grid:{color:'rgba(0,0,0,0.04)'}},x:{ticks:{font:{size:10}},grid:{display:false}}}}
+  });
+}
+
+function renderStockSummary(){
+  const pkT=sum(S.pk), rmT=sum(S.rm), fzT=sum(S.fz), rmAll=rmT+fzT, total=pkT+rmAll;
+  document.getElementById('stockKpis').innerHTML=`
+  <div class="kcard r"><div class="klbl">วัตถุดิบ (RM+FZ)</div><div class="kval">฿${fmt(rmAll)}</div><div class="kunit">บาท</div></div>
+  <div class="kcard a"><div class="klbl">Packaging</div><div class="kval">฿${fmt(pkT)}</div><div class="kunit">บาท</div></div>
+  <div class="kcard b"><div class="klbl">รวมสต็อก</div><div class="kval">฿${fmt(total)}</div><div class="kunit">บาท</div></div>`;
+  document.getElementById('stockSumTbl').innerHTML=`
+  <tr class="sec"><td colspan="3">วัตถุดิบ (Raw Materials)</td></tr>
+  <tr class="ind"><td>RM ทั่วไป</td><td class="num">฿${fmt(rmT)}</td><td class="pct">${pct(rmT,rmAll)}</td></tr>
+  <tr class="ind"><td>RM Frozen</td><td class="num">฿${fmt(fzT)}</td><td class="pct">${pct(fzT,rmAll)}</td></tr>
+  <tr style="font-weight:600;background:var(--g05)"><td>รวม วัตถุดิบ</td><td class="num">฿${fmt(rmAll)}</td><td class="pct">100%</td></tr>
+  <tr class="sec"><td colspan="3">Packaging</td></tr>
+  <tr><td>Packaging รวม</td><td class="num">฿${fmt(pkT)}</td><td class="pct">100%</td></tr>
+  <tr class="tot"><td>รวมสต็อกปลายงวด</td><td class="num" style="color:#4ADE80">฿${fmt(total)}</td><td class="pct" style="color:rgba(255,255,255,.5)">100%</td></tr>`;
+  if(S.charts.donut) S.charts.donut.destroy();
+  S.charts.donut=new Chart(document.getElementById('stockDonut'),{
+    type:'doughnut',
+    data:{labels:['RM ทั่วไป','RM Frozen','Packaging'],datasets:[{data:[rmT,fzT,pkT],backgroundColor:['#D92B2B','#1D4ED8','#D97706'],borderWidth:0,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'58%',plugins:{legend:{position:'bottom',labels:{font:{size:12},padding:12,boxWidth:12,boxHeight:12}},tooltip:{callbacks:{label:x=>` ${x.label}: ฿${x.raw.toLocaleString('th-TH')}`}}}}
+  });
+}
+
+// ============================================================
+// CRUD OPERATIONS
+// ============================================================
+function openItemModal(type,idx){
+  S.editType=type; S.editIdx=idx;
+  const labels={pk:'Packaging',rm:'วัตถุดิบ',fz:'Frozen'};
+  document.getElementById('itemModalTitle').textContent=(idx<0?'เพิ่ม':'แก้ไข')+' รายการ — '+labels[type];
+  if(idx>=0){
+    const d={pk:S.pk,rm:S.rm,fz:S.fz}[type][idx];
+    document.getElementById('mCode').value=d.code||'';
+    document.getElementById('mName').value=d.name||'';
+    document.getElementById('mUnit').value=d.unit||'';
+    document.getElementById('mPrice').value=d.price||0;
+    document.getElementById('mBeg').value=d.beg||0;
+    document.getElementById('mRecv').value=d.recv||0;
+    document.getElementById('mUsed').value=d.used||0;
+    document.getElementById('mEnd').value=d.end||0;
+    document.getElementById('mTotal').value=d.total||0;
+  } else {
+    ['mCode','mName','mUnit'].forEach(id=>document.getElementById(id).value='');
+    ['mPrice','mBeg','mRecv','mUsed','mEnd','mTotal'].forEach(id=>document.getElementById(id).value='');
+  }
+  document.getElementById('itemModal').classList.add('show');
+}
+
+function closeItemModal(){
+  document.getElementById('itemModal').classList.remove('show');
+  document.getElementById('vlDrop').classList.remove('show');
+}
+
+function autoCalc(){
+  const b=parseFloat(document.getElementById('mBeg').value)||0;
+  const r=parseFloat(document.getElementById('mRecv').value)||0;
+  const u=parseFloat(document.getElementById('mUsed').value)||0;
+  const p=parseFloat(document.getElementById('mPrice').value)||0;
+  const e=b+r-u;
+  document.getElementById('mEnd').value=Math.round(e*1000)/1000;
+  document.getElementById('mTotal').value=Math.round(e*p*100)/100;
+}
+
+function saveItem(){
+  const code=document.getElementById('mCode').value.trim();
+  const name=document.getElementById('mName').value.trim();
+  if(!code||!name){ showToast('กรุณากรอกรหัสและชื่อรายการ','red'); return; }
+  autoCalc();
+  const item={
+    code, name,
+    unit:document.getElementById('mUnit').value.trim(),
+    price:parseFloat(document.getElementById('mPrice').value)||0,
+    beg:parseFloat(document.getElementById('mBeg').value)||0,
+    recv:parseFloat(document.getElementById('mRecv').value)||0,
+    used:parseFloat(document.getElementById('mUsed').value)||0,
+    end:parseFloat(document.getElementById('mEnd').value)||0,
+    total:parseFloat(document.getElementById('mTotal').value)||0,
+  };
+  const arr={pk:S.pk,rm:S.rm,fz:S.fz}[S.editType];
+  if(S.editIdx>=0) arr[S.editIdx]=item;
+  else arr.push(item);
+  // Convert to object for Firebase
+  const obj={};arr.forEach((r,i)=>obj[i]=r);
+  syncSave(S.editType,obj);
+  closeItemModal();
+  // Optimistic render
+  if(S.editType==='pk') renderPK();
+  else if(S.editType==='rm') renderRM();
+  else renderFZ();
+  renderTrading();
+  renderStockSummary();
+}
+
+function delItem(type,idx){
+  if(!confirm('ยืนยันการลบรายการนี้?')) return;
+  const arr={pk:S.pk,rm:S.rm,fz:S.fz}[type];
+  arr.splice(idx,1);
+  const obj={};arr.forEach((r,i)=>obj[i]=r);
+  syncSave(type,obj);
+  if(type==='pk') renderPK();
+  else if(type==='rm') renderRM();
+  else renderFZ();
+  renderTrading(); renderStockSummary();
+}
+
+// ============================================================
+// TRADING MODAL
+// ============================================================
+function openTradingModal(){
+  const t=S.trading;
+  document.getElementById('tSales').value=t.sales||0;
+  document.getElementById('tBeg').value=t.beg||0;
+  document.getElementById('tPurch').value=t.purch||0;
+  document.getElementById('tLabour').value=t.labour||0;
+  document.getElementById('tProd').value=t.prod||0;
+  document.getElementById('tTrans').value=t.trans||0;
+  document.getElementById('tShrink').value=t.shrink||0;
+  tradingPreview();
+  document.getElementById('tradingModal').classList.add('show');
+}
+
+function tradingPreview(){
+  const sales=parseFloat(document.getElementById('tSales').value)||0;
+  const beg=parseFloat(document.getElementById('tBeg').value)||0;
+  const purch=parseFloat(document.getElementById('tPurch').value)||0;
+  const labour=parseFloat(document.getElementById('tLabour').value)||0;
+  const prod=parseFloat(document.getElementById('tProd').value)||0;
+  const trans=parseFloat(document.getElementById('tTrans').value)||0;
+  const endStock=sum(S.pk)+sum(S.rm)+sum(S.fz);
+  const cogs=beg+purch-endStock;
+  const gp=sales-cogs;
+  const np=gp+prod-trans-labour;
+  document.getElementById('tPreviewBox').innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--g5);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📊 Preview (Ending Stock จาก Sheet = ฿${fmt(endStock)})</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12.5px">
+    <div><div style="color:var(--g5);font-size:11px;margin-bottom:3px">COGS</div><div style="font-family:var(--mono);font-weight:600">฿${fmt(cogs)}</div></div>
+    <div><div style="color:var(--g5);font-size:11px;margin-bottom:3px">Gross Profit</div><div style="font-family:var(--mono);font-weight:600;color:var(--grn)">฿${fmt(gp)}</div></div>
+    <div><div style="color:var(--g5);font-size:11px;margin-bottom:3px">GP%</div><div style="font-family:var(--mono);font-weight:600">${sales?((gp/sales)*100).toFixed(2):'0.00'}%</div></div>
+    <div><div style="color:var(--g5);font-size:11px;margin-bottom:3px">Net Profit</div><div style="font-family:var(--mono);font-weight:600;color:${np>=0?'var(--grn)':'var(--red)'}">฿${fmt(np)}</div></div>
+    <div><div style="color:var(--g5);font-size:11px;margin-bottom:3px">NP%</div><div style="font-family:var(--mono);font-weight:600">${sales?((np/sales)*100).toFixed(2):'0.00'}%</div></div>
+  </div>`;
+}
+
+function saveTradingData(){
+  S.trading={
+    sales:parseFloat(document.getElementById('tSales').value)||0,
+    beg:parseFloat(document.getElementById('tBeg').value)||0,
+    purch:parseFloat(document.getElementById('tPurch').value)||0,
+    labour:parseFloat(document.getElementById('tLabour').value)||0,
+    prod:parseFloat(document.getElementById('tProd').value)||0,
+    trans:parseFloat(document.getElementById('tTrans').value)||0,
+    shrink:parseFloat(document.getElementById('tShrink').value)||0,
+  };
+  syncSave('trading',S.trading);
+  document.getElementById('tradingModal').classList.remove('show');
+  renderTrading();
+}
+
+// ============================================================
+// VLOOKUP (search items.json)
+// ============================================================
+function doVlookup(){
+  clearTimeout(vlTimer);
+  vlTimer=setTimeout(()=>{
+    const q=document.getElementById('mCode').value.trim();
+    const drop=document.getElementById('vlDrop');
+    if(q.length<2){drop.classList.remove('show');return;}
+    if(!itemsLoaded){
+      drop.innerHTML='<div class="vl-loading">กำลังโหลดฐานข้อมูล...</div>';
+      drop.classList.add('show'); return;
+    }
+    const ql=q.toLowerCase();
+    const results=[];
+    for(const [code,d] of Object.entries(itemsDB)){
+      if(code.startsWith(q)||d.n.toLowerCase().includes(ql)){
+        results.push({code,name:d.n,price:d.p});
+        if(results.length>=15) break;
+      }
+    }
+    if(!results.length){drop.classList.remove('show');return;}
+    drop.innerHTML=results.map(r=>`<div class="vl-item" onclick="pickVl('${r.code}','${r.name.replace(/'/g,"\\'")}',${r.price})"><span class="vl-code">${r.code}</span>${r.name}<span class="vl-price">฿${r.price}</span></div>`).join('');
+    drop.classList.add('show');
+  },250);
+}
+
+function pickVl(code,name,price){
+  document.getElementById('mCode').value=code;
+  document.getElementById('mName').value=name;
+  document.getElementById('mPrice').value=price;
+  document.getElementById('vlDrop').classList.remove('show');
+  autoCalc();
+  document.getElementById('mBeg').focus();
+}
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.vl-wrap')) document.getElementById('vlDrop').classList.remove('show');
+});
+
+// ============================================================
+// SEARCH FILTER
+// ============================================================
+function filterTbl(inputId,tbodyId){
+  const q=document.getElementById(inputId).value.toLowerCase();
+  document.querySelectorAll('#'+tbodyId+' tr').forEach(r=>{
+    r.style.display=r.textContent.toLowerCase().includes(q)?'':'none';
+  });
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function showTab(el,id){
+  document.querySelectorAll('.navtab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.tabpane').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById(id).classList.add('on');
+}
+
+// ============================================================
+// EXPORT EXCEL (SheetJS)
+// ============================================================
+function exportAllExcel(){
+  if(!S.store){ showToast('กรุณาเข้าสู่ระบบก่อน','red'); return; }
+  const wb = XLSX.utils.book_new();
+  const ml=`${MONTHS_TH[S.month]} ${S.year}`;
+  const sname=S.store.name.replace('บมจ.ซีพี แอ็กซ์ตร้า ','');
+  const c=calcTrading();
+  const s=c.sales||1;
+
+  // Sheet 1: TRADING
+  const tradingRows=[
+    ['TRADING REPORT : BAKERY GRP.68,78'],
+    [`FOR THE MONTH OF ${ml}`, '', 'Store:', S.store.id, `(${sname})`],
+    [],
+    ['Description','Amount','%'],
+    ['1.Sales Grp.68,78', c.sales, '100.00%'],
+    ['3.Begining Stock', c.beg, pct(c.beg,s)],
+    ['4.Add. Purchase / Transfer', c.purch, pct(c.purch,s)],
+    ['5.2 วัตถุดิบ (RM+FZ)', c.rmEnd,''],
+    ['5.3 Packaging', c.pkEnd,''],
+    ['5.4 Total Ending Stock', c.endStock, pct(c.endStock,s)],
+    ['6.Cost of goods sold (COGS)', c.cogs, pct(c.cogs,s)],
+    ['7.Gross Profit', c.gp, pct(c.gp,s)],
+    ['8.ค่าการผลิต', c.prod,''],
+    ['9.กำไรหลังหักค่าการผลิต', c.afterProd, pct(c.afterProd,s)],
+    ['10.Transportation', c.trans,''],
+    ['11.Contribution Profit', c.contP, pct(c.contP,s)],
+    ['12.Less Labour Cost', c.labour, pct(c.labour,s)],
+    ['13.Net Profit', c.netP, pct(c.netP,s)],
+    ['14.Shrinkage', c.shrink, pct(c.shrink,s)],
+    [],
+    ['Prepared By','','Checked By','','Authorized By'],
+    ['…………………………','','…………………..','','………………………'],
+    ['Accounting','','Section Bakery & ASGM','','SGM'],
+  ];
+  const wsTr=XLSX.utils.aoa_to_sheet(tradingRows);
+  XLSX.utils.book_append_sheet(wb,wsTr,'TRADING');
+
+  // Sheet 2: Packaging
+  const pkHdr=[['รหัสสินค้า','รายการ','หน่วยนับ','ราคาต่อหน่วย','Beg.Qty','Recv.Qty','Used Qty','End.Qty','มูลค่า (฿)']];
+  const pkRows=S.pk.map(r=>[r.code,r.name,r.unit,r.price,r.beg,r.recv,r.used,r.end,r.total]);
+  pkRows.push(['','รวมทั้งสิ้น','','','','','','',sum(S.pk)]);
+  const wsPk=XLSX.utils.aoa_to_sheet([[`ใบสรุปรายการตรวจนับสต็อค PACKAGING แผนกเบเกอรี่ ${sname}`],[`ประจำเดือน ${ml}`],[],...pkHdr,...pkRows]);
+  XLSX.utils.book_append_sheet(wb,wsPk,'Packaging');
+
+  // Sheet 3: วัตถุดิบ
+  const rmHdr=[['รหัสสินค้า','รายการ','Beg.','Recv.','Used','End.','ราคา/หน่วย','มูลค่า','หน่วยนับ']];
+  const rmRows=S.rm.map(r=>[r.code,r.name,r.beg,r.recv,r.used,r.end,r.price,r.total,r.unit]);
+  rmRows.push(['','รวมทั้งสิ้น','','','','','',sum(S.rm),'']);
+  const wsRm=XLSX.utils.aoa_to_sheet([[`ใบรายการตรวจนับสต๊อก วัตถุดิบ ${sname}`],[`ประจำเดือน ${ml}`],[],...rmHdr,...rmRows]);
+  XLSX.utils.book_append_sheet(wb,wsRm,'วัตถุดิบคงเหลือ');
+
+  // Sheet 4: Frozen
+  const fzRows=S.fz.map(r=>[r.code,r.name,r.beg,r.recv,r.used,r.end,r.price,r.total,r.unit]);
+  fzRows.push(['','รวมทั้งสิ้น','','','','','',sum(S.fz),'']);
+  const wsFz=XLSX.utils.aoa_to_sheet([[`ใบรายการตรวจนับสต๊อก วัตถุดิบ Frozen ${sname}`],[`ประจำเดือน ${ml}`],[],...rmHdr,...fzRows]);
+  XLSX.utils.book_append_sheet(wb,wsFz,'วัตถุดิบ Frozen');
+
+  // Save
+  const fname=`BK_${S.store.id}_${S.year}_${String(S.month).padStart(2,'0')}.xlsx`;
+  XLSX.writeFile(wb,fname);
+  showToast(`📥 Export สำเร็จ: ${fname}`,'dk');
+}
+
+// ============================================================
+// TOAST NOTIFICATION
+// ============================================================
+function showToast(msg,cls='dk'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className=`toast ${cls} show`;
+  setTimeout(()=>el.classList.remove('show'),3200);
+}
+</script>
+</body>
+</html>
