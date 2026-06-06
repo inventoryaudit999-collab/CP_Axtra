@@ -321,6 +321,13 @@ body{font-family:var(--fn);background:var(--bg);color:var(--dk);font-size:14px;l
 
     <!-- TRADING TAB -->
     <div id="tTrading" class="tabpane on">
+      <!-- Empty state for new month -->
+      <div id="tradingEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--g4);background:#fff;border-radius:var(--r14);border:1px solid var(--bdr);margin-bottom:20px">
+        <div style="font-size:48px;margin-bottom:14px">📊</div>
+        <div style="font-size:16px;font-weight:600;color:var(--g5);margin-bottom:6px">ยังไม่มีข้อมูลสำหรับเดือนนี้</div>
+        <div style="font-size:12.5px;color:var(--g4);margin-bottom:16px">ไปที่ Tab Packaging / วัตถุดิบ / Frozen เพื่อเริ่มบันทึกข้อมูลประจำเดือน</div>
+        <button class="btn btn-red" onclick="document.querySelector('[onclick*=tPK]').click()">＋ เริ่มบันทึกข้อมูล Packaging</button>
+      </div>
       <div class="phdr">
         <div><div class="ptitle">Trading Report — BAKERY GRP.68,78</div><div class="psub" id="tradingSub">อัพเดทอัตโนมัติจากทุก Sheet ผ่าน Firebase</div></div>
         <button class="btn btn-out" onclick="openTradingModal()">✏️ แก้ไข Trading</button>
@@ -458,12 +465,18 @@ body{font-family:var(--fn);background:var(--bg);color:var(--dk);font-size:14px;l
 <div class="modal">
   <h3 id="itemModalTitle">เพิ่มรายการ</h3>
   <div class="mfield">
-    <label>รหัสสินค้า — พิมพ์เพื่อ VLookup จาก DATA (155,855 รายการ)</label>
+    <label>รหัสสินค้า</label>
     <div class="vl-wrap">
-      <input type="text" id="mCode" placeholder="กรอกรหัสสินค้า หรือพิมพ์ชื่อ..." oninput="doVlookup()" autocomplete="off" inputmode="numeric">
+      <input type="text" id="mCode" placeholder="กรอกรหัสสินค้า หรือพิมพ์ชื่อ..." oninput="doVlookupFull()" autocomplete="off">
       <div class="vl-drop" id="vlDrop"></div>
     </div>
-    <div id="vlStatus" style="font-size:11px;color:var(--g4);margin-top:4px;min-height:16px"></div>
+    <div id="vlStatus" style="font-size:11px;color:var(--g4);margin-top:3px;min-height:14px"></div>
+  </div>
+  <!-- New item notice -->
+  <div id="newItemNotice" style="display:none;background:var(--ambl);border:1px solid #fcd34d;border-radius:var(--r10);padding:10px 14px;margin-bottom:14px">
+    <div style="font-size:12px;color:var(--amb);font-weight:600;margin-bottom:4px">⚠️ รหัสนี้ยังไม่มีในระบบ</div>
+    <div style="font-size:11.5px;color:var(--g7)">กรอกชื่อ หน่วย และราคา — จะถูกเพิ่มใน Master Data ให้ทุกสาขาใช้ได้</div>
+    <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--g7);cursor:pointer"><input type="checkbox" id="chkSaveToMaster" checked style="width:14px;height:14px"> เพิ่มในฐานข้อมูล Master (ทุกสาขา)</label>
   </div>
   <div class="mfield"><label>ชื่อรายการ</label><input type="text" id="mName" placeholder="ชื่อสินค้า (Auto fill)"></div>
   <div class="mgrid2">
@@ -562,9 +575,9 @@ function loadFirebase(){
   setSyncStatus('saving');
   fbReady(()=>{
     // Watch all 4 data nodes
-    const unsub1 = window._fbWatch(fbPath('pk'), v=>{ S.pk = v ? Object.values(v) : [...DEF_PK]; renderPK(); renderTrading(); renderStockSummary(); });
-    const unsub2 = window._fbWatch(fbPath('rm'), v=>{ S.rm = v ? Object.values(v) : [...DEF_RM]; renderRM(); renderTrading(); renderStockSummary(); });
-    const unsub3 = window._fbWatch(fbPath('fz'), v=>{ S.fz = v ? Object.values(v) : [...DEF_FZ]; renderFZ(); renderTrading(); renderStockSummary(); });
+    const unsub1 = window._fbWatch(fbPath('pk'), v=>{ S.pk = v ? Object.values(v) : []; renderPK(); renderTrading(); renderStockSummary(); });
+    const unsub2 = window._fbWatch(fbPath('rm'), v=>{ S.rm = v ? Object.values(v) : []; renderRM(); renderTrading(); renderStockSummary(); });
+    const unsub3 = window._fbWatch(fbPath('fz'), v=>{ S.fz = v ? Object.values(v) : []; renderFZ(); renderTrading(); renderStockSummary(); });
     const unsub4 = window._fbWatch(fbPath('trading'), v=>{ S.trading = v || {...DEFAULT_TRADING}; renderTrading(); });
     fbWatchers = [unsub1,unsub2,unsub3,unsub4];
     setSyncStatus('ok');
@@ -675,6 +688,16 @@ function sum(arr,key='total'){ return arr.reduce((s,r)=>s+(Number(r[key])||0),0)
 function renderTable(tbodyId, data, type){
   const tb = document.getElementById(tbodyId);
   if(!tb) return;
+  // Empty state: show prompt when no data for this month
+  if(!data || data.length === 0){
+    const labels={pk:'Packaging',rm:'วัตถุดิบ',fz:'Frozen'};
+    tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:40px 20px;color:var(--g4)">
+      <div style="font-size:32px;margin-bottom:10px">📋</div>
+      <div style="font-size:14px;font-weight:600;color:var(--g5);margin-bottom:6px">ยังไม่มีข้อมูล${labels[type]||''} สำหรับเดือนนี้</div>
+      <div style="font-size:12px;color:var(--g4)">กด "+ เพิ่มรายการ" เพื่อเริ่มบันทึกข้อมูลประจำเดือน</div>
+    </td></tr>`;
+    return;
+  }
   tb.innerHTML = data.map((r,i)=>`<tr>
     <td><span class="acode">${r.code||'—'}</span></td>
     <td style="max-width:200px;word-break:break-word;font-size:12.5px">${r.name||'—'}</td>
@@ -735,6 +758,11 @@ function calcTrading(){
 function renderTrading(){
   const c=calcTrading();
   const s=c.sales||1;
+
+  // Trading empty state
+  const hasData = S.pk.length>0 || S.rm.length>0 || S.fz.length>0 || (S.trading && S.trading.sales>0);
+  const tradingEmptyEl = document.getElementById('tradingEmpty');
+  if(tradingEmptyEl) tradingEmptyEl.style.display = hasData ? 'none' : 'flex';
 
   // KPIs
   document.getElementById('kpiRow').innerHTML=`
@@ -880,6 +908,12 @@ function saveItem(){
   // Convert to object for Firebase
   const obj={};arr.forEach((r,i)=>obj[i]=r);
   syncSave(S.editType,obj);
+  // If user wants to add to Master Data
+  const chkMaster = document.getElementById('chkSaveToMaster');
+  const notice = document.getElementById('newItemNotice');
+  if(chkMaster && chkMaster.checked && notice && notice.style.display!=='none' && S.editIdx<0){
+    saveNewItemToMaster(item.code, item.name, item.unit, item.price);
+  }
   closeItemModal();
   // Optimistic render
   if(S.editType==='pk') renderPK();
@@ -1223,12 +1257,14 @@ function _pickItem(code, name, price){
         n=document.getElementById('mName'),
         p=document.getElementById('mPrice'),
         s=document.getElementById('vlStatus'),
-        d=document.getElementById('vlDrop');
+        d=document.getElementById('vlDrop'),
+        notice=document.getElementById('newItemNotice');
   if(c) c.value=code;
   if(n) n.value=name||'';
   if(p) p.value=price||0;
   if(d) d.classList.remove('show');
   if(s) s.textContent='✅ '+name;
+  if(notice) notice.style.display='none';  // known item — hide notice
   autoCalc();
   const beg=document.getElementById('mBeg');
   if(beg) beg.focus();
@@ -1236,6 +1272,28 @@ function _pickItem(code, name, price){
 
 // Alias for backward compatibility
 function pickVl(code,name,price){ _pickItem(code,name,price); }
+
+// Wrapper called from HTML (also checks if item is new to DB)
+function doVlookupFull(){
+  const q = (document.getElementById('mCode')||{}).value||'';
+  const notice = document.getElementById('newItemNotice');
+  // Check if item exists in any loaded DB
+  const known = INLINE_DB[q] || Object.values(chunkCache).some(db=>db[q]);
+  if(notice) notice.style.display = (q.length>=4 && !known) ? 'block' : 'none';
+  doVlookup();
+}
+
+// Save new item to master DB in Firebase
+function saveNewItemToMaster(code, name, unit, price){
+  if(!code||!name) return;
+  fbReady(()=>{
+    window._fbSet('master_items/'+code, {code,name,unit,price,addedBy:S.user||'unknown',addedAt:Date.now(),storeId:S.store?S.store.id:0})
+      .then(()=>{ showToast('✅ เพิ่ม "'+name+'" ใน Master Data แล้ว','grn'); })
+      .catch(e=>showToast('⚠️ ไม่สามารถเพิ่มใน Master: '+e.message,'red'));
+    // Also add to local INLINE_DB so it's available immediately
+    INLINE_DB[code] = [name, price];
+  });
+}
 
 document.addEventListener('click',e=>{
   if(!e.target.closest('.vl-wrap')) { const d=document.getElementById('vlDrop'); if(d) d.classList.remove('show'); }
