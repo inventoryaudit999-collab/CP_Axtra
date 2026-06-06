@@ -325,9 +325,13 @@ body{font-family:var(--fn);background:var(--bg);color:var(--dk);font-size:14px;l
       <div id="tradingEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--g4);background:#fff;border-radius:var(--r14);border:1px solid var(--bdr);margin-bottom:20px">
         <div style="font-size:48px;margin-bottom:14px">📊</div>
         <div style="font-size:16px;font-weight:600;color:var(--g5);margin-bottom:6px">ยังไม่มีข้อมูลสำหรับเดือนนี้</div>
-        <div style="font-size:12.5px;color:var(--g4);margin-bottom:16px">ไปที่ Tab Packaging / วัตถุดิบ / Frozen เพื่อเริ่มบันทึกข้อมูลประจำเดือน</div>
-        <button class="btn btn-red" onclick="document.querySelector('[onclick*=tPK]').click()">＋ เริ่มบันทึกข้อมูล Packaging</button>
+        <div style="font-size:12.5px;color:var(--g4);margin-bottom:16px;text-align:center;max-width:420px;line-height:1.6">บันทึกรายการใน Packaging, วัตถุดิบ, Frozen เพื่อให้สรุปอัตโนมัติ<br>หรือกรอก Trading Report (ยอดขาย/ต้นทุน) โดยตรง</div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-red" onclick="document.querySelector('[onclick*=tPK]').click()">＋ เริ่มบันทึก Packaging</button>
+          <button class="btn btn-out" onclick="openTradingModal()">✏️ กรอก Trading Report</button>
+        </div>
       </div>
+      <div id="tradingMain" style="display:none">
       <div class="phdr">
         <div><div class="ptitle">Trading Report — BAKERY GRP.68,78</div><div class="psub" id="tradingSub">อัพเดทอัตโนมัติจากทุก Sheet ผ่าน Firebase</div></div>
         <button class="btn btn-out" onclick="openTradingModal()">✏️ แก้ไข Trading</button>
@@ -361,15 +365,25 @@ body{font-family:var(--fn);background:var(--bg);color:var(--dk);font-size:14px;l
         <div class="sigbox"><div class="sigline"></div><div class="sigrole">Section Bakery &amp; ASGM</div></div>
         <div class="sigbox"><div class="sigline"></div><div class="sigrole">SGM</div></div>
       </div>
+      </div>
     </div>
 
     <!-- STOCK TAB -->
     <div id="tStock" class="tabpane">
       <div class="phdr"><div><div class="ptitle">สรุปสต็อกคงเหลือทุกประเภท</div><div class="psub">รวมจาก Packaging + วัตถุดิบ + Frozen — Real-time</div></div></div>
+      <!-- Empty state -->
+      <div id="stockEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--g4);background:#fff;border-radius:var(--r14);border:1px solid var(--bdr);margin-bottom:20px">
+        <div style="font-size:48px;margin-bottom:14px">📦</div>
+        <div style="font-size:16px;font-weight:600;color:var(--g5);margin-bottom:6px">ยังไม่มีข้อมูลสต็อกสำหรับเดือนนี้</div>
+        <div style="font-size:12.5px;color:var(--g4);margin-bottom:16px">บันทึกรายการในแต่ละหมวด เพื่อให้สรุปสต็อกแสดงข้อมูล</div>
+        <button class="btn btn-red" onclick="document.querySelector('[onclick*=tPK]').click()">＋ เริ่มบันทึก Packaging</button>
+      </div>
+      <div id="stockMain" style="display:none">
       <div class="threecol" id="stockKpis"></div>
       <div class="twocol">
         <div class="card"><div class="card-hdr"><div class="ctitle">สัดส่วนสต็อก (Donut Chart)</div></div><div class="card-body"><div class="cwrap" style="height:280px"><canvas id="stockDonut" role="img" aria-label="Stock donut">Stock donut</canvas></div></div></div>
         <div class="card"><div class="card-hdr"><div class="ctitle">Stock Summary Table</div></div><div class="card-body p0"><table class="pltbl" id="stockSumTbl"></table></div></div>
+      </div>
       </div>
     </div>
 
@@ -578,7 +592,7 @@ function loadFirebase(){
     const unsub1 = window._fbWatch(fbPath('pk'), v=>{ S.pk = v ? Object.values(v) : []; renderPK(); renderTrading(); renderStockSummary(); });
     const unsub2 = window._fbWatch(fbPath('rm'), v=>{ S.rm = v ? Object.values(v) : []; renderRM(); renderTrading(); renderStockSummary(); });
     const unsub3 = window._fbWatch(fbPath('fz'), v=>{ S.fz = v ? Object.values(v) : []; renderFZ(); renderTrading(); renderStockSummary(); });
-    const unsub4 = window._fbWatch(fbPath('trading'), v=>{ S.trading = v || {...DEFAULT_TRADING}; renderTrading(); });
+    const unsub4 = window._fbWatch(fbPath('trading'), v=>{ S.trading = v || null; renderTrading(); });
     fbWatchers = [unsub1,unsub2,unsub3,unsub4];
     setSyncStatus('ok');
   });
@@ -740,7 +754,7 @@ function renderFZ(){
 function calcTrading(){
   const pkT=sum(S.pk), rmT=sum(S.rm), fzT=sum(S.fz);
   const endStock=pkT+rmT+fzT;
-  const t=S.trading;
+  const t=S.trading || {};   // safe default when no Firebase data
   const cogs=(t.beg||0)+(t.purch||0)-endStock;
   const gp=(t.sales||0)-cogs;
   const afterProd=gp+(t.prod||0);
@@ -759,10 +773,27 @@ function renderTrading(){
   const c=calcTrading();
   const s=c.sales||1;
 
-  // Trading empty state
-  const hasData = S.pk.length>0 || S.rm.length>0 || S.fz.length>0 || (S.trading && S.trading.sales>0);
+  // Trading empty state — check ALL data sources
+  const hasStockData = S.pk.length>0 || S.rm.length>0 || S.fz.length>0;
+  const hasTradingData = S.trading && (S.trading.sales>0 || S.trading.beg>0 || S.trading.purch>0);
+  const hasData = hasStockData || hasTradingData;
+
   const tradingEmptyEl = document.getElementById('tradingEmpty');
   if(tradingEmptyEl) tradingEmptyEl.style.display = hasData ? 'none' : 'flex';
+
+  // Hide ALL trading sections when no data
+  const tradingMain = document.getElementById('tradingMain');
+  if(tradingMain) tradingMain.style.display = hasData ? 'block' : 'none';
+
+  if(!hasData){
+    // Clear all renders so old data doesn't linger
+    document.getElementById('kpiRow').innerHTML='';
+    document.getElementById('plTbl').innerHTML='';
+    document.getElementById('progBars').innerHTML='';
+    if(S.charts.cost){S.charts.cost.destroy();S.charts.cost=null;}
+    if(S.charts.pl){S.charts.pl.destroy();S.charts.pl=null;}
+    return;
+  }
 
   // KPIs
   document.getElementById('kpiRow').innerHTML=`
@@ -827,6 +858,22 @@ function renderCharts(c){
 
 function renderStockSummary(){
   const pkT=sum(S.pk), rmT=sum(S.rm), fzT=sum(S.fz), rmAll=rmT+fzT, total=pkT+rmAll;
+
+  // Empty state — no items in any sheet
+  const hasData = S.pk.length>0 || S.rm.length>0 || S.fz.length>0;
+  const stockEmpty = document.getElementById('stockEmpty');
+  const stockMain = document.getElementById('stockMain');
+  if(stockEmpty) stockEmpty.style.display = hasData ? 'none' : 'flex';
+  if(stockMain) stockMain.style.display = hasData ? 'block' : 'none';
+
+  if(!hasData){
+    // Clear renders + destroy chart
+    const k = document.getElementById('stockKpis');     if(k) k.innerHTML='';
+    const t = document.getElementById('stockSumTbl');   if(t) t.innerHTML='';
+    if(S.charts.donut){ S.charts.donut.destroy(); S.charts.donut=null; }
+    return;
+  }
+
   document.getElementById('stockKpis').innerHTML=`
   <div class="kcard r"><div class="klbl">วัตถุดิบ (RM+FZ)</div><div class="kval">฿${fmt(rmAll)}</div><div class="kunit">บาท</div></div>
   <div class="kcard a"><div class="klbl">Packaging</div><div class="kval">฿${fmt(pkT)}</div><div class="kunit">บาท</div></div>
@@ -939,7 +986,7 @@ function delItem(type,idx){
 // TRADING MODAL
 // ============================================================
 function openTradingModal(){
-  const t=S.trading;
+  const t=S.trading || {};
   document.getElementById('tSales').value=t.sales||0;
   document.getElementById('tBeg').value=t.beg||0;
   document.getElementById('tPurch').value=t.purch||0;
